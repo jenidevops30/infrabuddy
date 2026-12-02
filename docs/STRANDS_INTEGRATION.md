@@ -143,12 +143,16 @@ The default database is
 `INFRABUDDY_HISTORY_DB` environment variable. The store uses SQLite and
 requires no additional AWS resources or cloud storage charges.
 
-Only the validated incident report is considered for persistence. Before
-writing, the store redacts common AWS resource identifiers, ARNs, IPv4
-addresses, email addresses, access-key-shaped values, and common credential
-assignments. Raw AWS tool responses, tool arguments, credentials, and the
-original user prompt are not stored. Historical matches are advisory context;
-similar symptoms do not prove the same root cause.
+The store keeps a compact subset of the validated report: status, severity,
+summary, affected services, finding service/severity/likely-cause fields, and
+evidence-gap labels. It deliberately excludes raw evidence arrays, tool traces,
+AWS tool responses, tool arguments, and the original user prompt. Common EC2
+instance IDs, ARNs, IPv4 addresses, email addresses, access-key-shaped values,
+and credential assignments are redacted from stored text. Redaction is
+best-effort, not a guarantee that arbitrary free text contains no sensitive
+data; review the report and your data-handling requirements before opting in.
+Historical matches are advisory context, not current evidence or proof of a
+shared root cause.
 
 The default retention policy keeps at most 200 reports and removes reports
 older than 90 days. The database directory is created with owner-only
