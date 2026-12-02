@@ -131,6 +131,25 @@ MODEL_PROVIDER=bedrock / MODEL_NAME settings first.
 See [Strands integration details](docs/STRANDS_INTEGRATION.md) for setup,
 available tools, and security notes.
 
+## Strands-powered troubleshooting
+
+InfraBuddy includes a Strands Agents runtime that reuses the existing AWS
+collectors for multi-step, read-only investigation. It correlates ALB target
+health with matching EC2 instance state and CPU metrics, inspects RDS metrics
+when relevant, and returns a validated incident report with evidence gaps and
+recommended next checks. A privacy-conscious tool trace records tool names,
+outcomes, and duration without storing tool arguments or response payloads.
+
+~~~bash
+uv sync
+uv run infrabuddy-strands
+uv run infrabuddy-strands "Investigate elevated application latency across ALB, EC2, and RDS"
+uv run pytest tests/test_strands_agent.py
+~~~
+
+See [Strands integration details](docs/STRANDS_INTEGRATION.md) for architecture,
+setup, tools, report schema, trace behavior, and security notes.
+
 ## Testing
 
 Use the project test suite to verify behavior before deployment:
