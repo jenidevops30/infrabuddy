@@ -22,8 +22,9 @@ class FakeBedrockModel:
         self.kwargs = kwargs
 
 
-def make_agent(monkeypatch, clients=object()):
+def install_fake_strands(monkeypatch):
     strands_module = types.ModuleType("strands")
+    strands_module.__path__ = []
     strands_module.Agent = FakeAgent
     strands_module.tool = lambda function: function
 
@@ -38,29 +39,33 @@ def make_agent(monkeypatch, clients=object()):
         lambda **kwargs: {"session_config": kwargs},
     )
 
+
+def make_agent(monkeypatch, clients=None, trace=None):
+    install_fake_strands(monkeypatch)
     return strands_agent.create_strands_agent(
-        clients,
-        model_id="amazon.nova-pro-v1:0",
-        region="us-east-1",
-        profile="dev",
-    )
-
-
-def test_factory_registers_optional_trace_hook(monkeypatch):
-    trace = ToolExecutionTrace()
-    agent = make_agent(monkeypatch)
-    # The factory accepts the trace and passes it to Strands as a hook provider.
-    agent = strands_agent.create_strands_agent(
-        object(),
+        clients if clients is not None else object(),
         model_id="amazon.nova-pro-v1:0",
         region="us-east-1",
         profile="dev",
         trace=trace,
     )
-    assert agent.kwargs["hooks"] == [trace]
 
 
-def test_factory_registers_read_only_tools(monkeypatch):
+def install_fake_hooks(monkeypatch):
+    class BeforeInvocationEvent:
+        pass
+
+    class AfterToolCallEvent:
+        pass
+
+    hooks_module = types.ModuleType("strands.hooks")
+    hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
+    hooks_module.AfterToolCallEvent = AfterToolCallEvent
+    monkeypatch.setitem(sys.modules, "strands.hooks", hooks_module)
+    return BeforeInvocationEvent, AfterToolCallEvent
+
+
+def test_factory_registers_read_only_tools_and_report_schema(monkeypatch):
     agent = make_agent(monkeypatch)
 
     assert len(agent.tools) == 4
@@ -73,6 +78,13 @@ def test_factory_registers_read_only_tools(monkeypatch):
     assert agent.kwargs["model"].kwargs["model_id"] == "amazon.nova-pro-v1:0"
     assert agent.kwargs["structured_output_model"] is IncidentReport
     assert agent.kwargs["hooks"] == []
+
+
+def test_factory_registers_optional_trace_hook(monkeypatch):
+    trace = ToolExecutionTrace()
+    agent = make_agent(monkeypatch, trace=trace)
+
+    assert agent.kwargs["hooks"] == [trace]
 
 
 def test_snapshot_tool_reuses_existing_health_collector(monkeypatch):
@@ -137,7 +149,7 @@ def test_rds_tool_uses_existing_metric_collector(monkeypatch):
     assert all(call[0] == "orders-db" and call[2] == 45 for call in calls)
 
 
-def test_alb_tool_reuses_existing_target_health_collectors(monkeypatch):
+def test_alb_tool_correlates_instance_targets_with_ec2_cpu(monkeypatch):
     monkeypatch.setattr(
         strands_agent,
         "list_load_balancers",
@@ -176,24 +188,65 @@ def test_alb_tool_reuses_existing_target_health_collectors(monkeypatch):
     assert json.loads(tool("missing-alb"))["error"]
 
 
+def test_alb_tool_marks_unmapped_targets(monkeypatch):
+    monkeypatch.setattr(
+        strands_agent,
+        "list_load_balancers",
+        lambda clients: [{"name": "public-alb", "arn": "arn:lb", "state": "active"}],
+    )
+    monkeypatch.setattr(
+        strands_agent,
+        "get_target_groups",
+        lambda clients, arn: [
+            {"TargetGroupArn": "arn:tg", "TargetGroupName": "web"}
+        ],
+    )
+    monkeypatch.setattr(
+        strands_agent,
+        "get_target_health",
+        lambda clients, arn: [{"target_id": "10.0.0.8", "state": "healthy"}],
+    )
+    monkeypatch.setattr(strands_agent, "list_instances", lambda clients: [])
+    agent = make_agent(monkeypatch)
+    tool = next(t for t in agent.tools if t.__name__ == "get_load_balancer_target_health")
+
+    result = json.loads(tool("public-alb"))
+    correlation = result["target_groups"][0]["targets"][0]["ec2_correlation"]
+    assert correlation["matched"] is False
+
+
+def test_incident_report_schema_rejects_invalid_confidence():
+    report = {
+        "overall_status": "degraded",
+        "severity": "medium",
+        "incident_detected": True,
+        "summary": "ALB targets are degraded.",
+        "affected_services": ["ALB"],
+        "findings": [
+            {
+                "service": "ALB",
+                "severity": "medium",
+                "observation": "One target is unhealthy.",
+                "evidence": ["Target health state: unhealthy"],
+                "likely_cause": "Not established.",
+                "confidence": 0.7,
+                "recommended_checks": ["Inspect target health reason."],
+            }
+        ],
+        "cross_service_correlations": [],
+        "evidence_gaps": [],
+        "recommended_next_steps": ["Inspect the unhealthy target."],
+        "human_review_required": True,
+        "safety_note": "Advisory only; no AWS changes were made.",
+    }
+    assert IncidentReport.model_validate(report).severity == "medium"
+    report["findings"][0]["confidence"] = 1.5
+    with pytest.raises(ValueError):
+        IncidentReport.model_validate(report)
+
 
 def test_tool_trace_records_only_tool_metadata(monkeypatch):
-    class BeforeInvocationEvent:
-        pass
-
-    class AfterToolCallEvent:
-        pass
-
-    strands_module = types.ModuleType("strands")
-    strands_module.__path__ = []
-    monkeypatch.setitem(sys.modules, "strands", strands_module)
-    strands_module = types.ModuleType("strands")
-    strands_module.__path__ = []
-    monkeypatch.setitem(sys.modules, "strands", strands_module)
-    hooks_module = types.ModuleType("strands.hooks")
-    hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
-    hooks_module.AfterToolCallEvent = AfterToolCallEvent
-    monkeypatch.setitem(sys.modules, "strands.hooks", hooks_module)
+    BeforeInvocationEvent, AfterToolCallEvent = install_fake_hooks(monkeypatch)
 
     class Registry:
         def __init__(self):
@@ -223,16 +276,7 @@ def test_tool_trace_records_only_tool_metadata(monkeypatch):
 
 
 def test_tool_trace_resets_between_invocations(monkeypatch):
-    class BeforeInvocationEvent:
-        pass
-
-    class AfterToolCallEvent:
-        pass
-
-    hooks_module = types.ModuleType("strands.hooks")
-    hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
-    hooks_module.AfterToolCallEvent = AfterToolCallEvent
-    monkeypatch.setitem(sys.modules, "strands.hooks", hooks_module)
+    BeforeInvocationEvent, AfterToolCallEvent = install_fake_hooks(monkeypatch)
 
     class Registry:
         def __init__(self):
