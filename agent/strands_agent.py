@@ -11,6 +11,7 @@ from typing import Any
 
 import boto3
 
+from agent.history import IncidentHistoryStore
 from agent.investigation_trace import ToolExecutionTrace
 from agent.report import IncidentReport
 from aws.alb import get_target_groups, get_target_health, list_load_balancers
@@ -60,6 +61,7 @@ def create_strands_agent(
     region: str = "us-east-1",
     profile: str | None = None,
     trace: ToolExecutionTrace | None = None,
+    history_store: IncidentHistoryStore | None = None,
 ) -> Any:
     """Create a Strands Agent using existing InfraBuddy AWS collectors.
 
@@ -224,15 +226,35 @@ def create_strands_agent(
             default=str,
         )
 
+    tools = [
+        get_infrastructure_snapshot,
+        get_ec2_cpu_metrics,
+        get_rds_metrics,
+        get_load_balancer_target_health,
+    ]
+
+    if history_store is not None:
+        @tool
+        def search_incident_history(query: str) -> str:
+            """Search prior sanitized InfraBuddy investigations for similar incidents.
+
+            Use this when history is enabled and prior cases may help compare
+            symptoms or recurring patterns. Historical similarity is context,
+            not proof that the same cause applies to the current incident.
+            """
+            matches = history_store.search(query, limit=5)
+            return json.dumps(
+                {"matches": matches, "count": len(matches)},
+                indent=2,
+                default=str,
+            )
+
+        tools.append(search_incident_history)
+
     hooks = [trace] if trace is not None else []
     return Agent(
         model=model,
-        tools=[
-            get_infrastructure_snapshot,
-            get_ec2_cpu_metrics,
-            get_rds_metrics,
-            get_load_balancer_target_health,
-        ],
+        tools=tools,
         system_prompt=SYSTEM_PROMPT,
         structured_output_model=IncidentReport,
         hooks=hooks,
