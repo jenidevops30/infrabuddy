@@ -7,6 +7,7 @@ import json
 import logging
 
 from agent.config import get_settings
+from agent.history import IncidentHistoryStore
 from agent.investigation_trace import ToolExecutionTrace
 from agent.strands_agent import create_strands_agent
 from aws.client import AWSClients
@@ -15,6 +16,11 @@ from aws.client import AWSClients
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Run an evidence-driven InfraBuddy investigation with Strands."
+    )
+    parser.add_argument(
+        "--history",
+        action="store_true",
+        help="Opt in to local sanitized incident history and historical comparisons.",
     )
     parser.add_argument(
         "prompt",
@@ -34,12 +40,14 @@ def main() -> None:
     logging.basicConfig(level=settings.log_level.upper())
     clients = AWSClients(settings.aws_region, profile=settings.aws_profile)
     trace = ToolExecutionTrace()
+    history_store = IncidentHistoryStore() if args.history else None
     agent = create_strands_agent(
         clients,
         model_id=settings.model_name,
         region=settings.bedrock_region or settings.aws_region,
         profile=settings.aws_profile,
         trace=trace,
+        history_store=history_store,
     )
 
     result = agent(args.prompt)
@@ -50,8 +58,11 @@ def main() -> None:
             "Review the model response and retry."
         )
 
+    history_id = history_store.save(report) if history_store is not None else None
     output = {
         "report": report.model_dump(mode="json"),
+        "history_enabled": history_store is not None,
+        "history_id": history_id,
         "tool_trace": trace.as_list(),
         "stop_reason": result.stop_reason,
     }
