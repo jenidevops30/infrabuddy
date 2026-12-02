@@ -4,20 +4,61 @@
 
 The Strands runtime is an additive path alongside the existing InfraBuddy CLI,
 provider abstraction, and ChatOps server. The existing collectors remain the
-source of AWS evidence:
+source of AWS evidence. No parallel boto3 collector implementation is created.
 
-- EC2 inventory and CloudWatch CPU metrics
-- ALB target-group and target-health inspection
-- RDS inventory and CloudWatch CPU, connection, and free-storage metrics
-- The existing combined infrastructure health snapshot (EC2, ALB, ASG, EBS, RDS)
+The Strands agent supports multi-step investigation. It selects read-only
+tools based on the incident request, gathers evidence, and returns a validated
+Pydantic incident report.
 
-The new Strands tools call these collectors rather than creating parallel
-boto3 implementations. All tools in this first integration are read-only.
-No restart, modification, deployment, or remediation-execution tool is exposed.
+## Investigation workflow
 
-The initial Strands runtime uses Amazon Bedrock. The existing legacy LLM
-provider abstraction remains in place; NVIDIA and sample-provider users can
-continue to use the legacy entry point.
+For broad health questions, the agent starts with the infrastructure snapshot.
+For application errors, latency, or unavailable endpoints, its instructions
+guide it to inspect ALB target health, correlate instance-backed targets with
+EC2 state and CPU metrics, and inspect RDS metrics when database symptoms or
+evidence make that relevant.
+
+The ALB tool adds EC2 context only when a target ID matches an EC2 instance in
+the configured region. IP-based or otherwise unmapped targets are explicitly
+marked as not correlated. A correlation is not proof of causation.
+
+## Read-only tools
+
+| Tool | Purpose |
+| --- | --- |
+| get_infrastructure_snapshot | Snapshot across EC2, ALB, ASG, EBS, and RDS |
+| get_ec2_cpu_metrics | CloudWatch CPU datapoints for a known EC2 instance |
+| get_rds_metrics | CPU, database connections, and free storage for a known RDS instance |
+| get_load_balancer_target_health | ALB target health plus matching EC2 state and CPU context |
+
+Metric tools accept a lookback between 1 and 360 minutes. Resource-specific
+tools validate the resource identifier against inventory in the configured
+region before requesting metrics or target health.
+
+## Structured incident report
+
+The agent uses `IncidentReport` and `IncidentFinding` Pydantic models as its
+structured output schema. The report includes:
+
+- Overall status, severity, and incident-detected flag
+- Summary and affected services
+- Findings with observations, supporting evidence, likely causes, confidence,
+  and recommended checks
+- Cross-service correlations and evidence gaps
+- Prioritized next steps and human-review requirement
+- A safety note clarifying that recommendations are advisory
+
+The model must not invent missing metrics or claim that a remediation was run.
+
+## Investigation trace
+
+`ToolExecutionTrace` uses Strands lifecycle hooks to record tool name,
+success/error status, and execution duration. It resets at the beginning of
+each invocation.
+
+For privacy and operational safety, the trace deliberately excludes tool
+arguments, resource identifiers, credentials, and tool response payloads.
+It is an in-memory per-invocation summary, not a durable audit log.
 
 ## Setup
 
@@ -47,8 +88,11 @@ chain. BEDROCK_REGION is optional and defaults to AWS_REGION.
 ~~~bash
 uv run infrabuddy-strands
 uv run infrabuddy-strands "Investigate unhealthy targets behind my ALB"
-uv run infrabuddy-strands "Check CPU and storage indicators for my RDS instance"
+uv run infrabuddy-strands "Investigate elevated application latency across ALB, EC2, and RDS"
 ~~~
+
+The command prints JSON containing the validated incident report, tool trace,
+and Strands stop reason.
 
 The original CLI is unchanged:
 
@@ -56,18 +100,17 @@ The original CLI is unchanged:
 uv run infrabuddy
 ~~~
 
-## Available tools
+## Tests
 
-| Tool | Purpose |
-| --- | --- |
-| get_infrastructure_snapshot | Read-only snapshot across EC2, ALB, ASG, EBS, and RDS |
-| get_ec2_cpu_metrics | CloudWatch CPU datapoints for a known EC2 instance |
-| get_rds_metrics | CPU, database connections, and free storage for a known RDS instance |
-| get_load_balancer_target_health | ALB target groups and target health |
+Run the focused Strands integration tests:
 
-The metric tools accept a lookback between 1 and 360 minutes. Resource-specific
-tools validate the resource identifier against inventory in the configured
-region before requesting its metrics or target health.
+~~~bash
+uv run pytest tests/test_strands_agent.py
+~~~
+
+The tests use mocked collectors and a mocked Strands runtime. They do not
+replace a live integration test against Bedrock and a non-production AWS
+account.
 
 ## Security and operational notes
 
