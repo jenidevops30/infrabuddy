@@ -16,7 +16,10 @@ _RESOURCE_PATTERNS = (
     (re.compile(r"\bi-[0-9a-f]{8,17}\b", re.IGNORECASE), "[REDACTED_INSTANCE_ID]"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_ACCESS_KEY]"),
     (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "[REDACTED_IP]"),
-    (re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE), "[REDACTED_EMAIL]"),
+    (
+        re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE),
+        "[REDACTED_EMAIL]",
+    ),
     (
         re.compile(
             r"(?i)\b(access[_-]?key|secret[_-]?key|password|token|authorization)"
@@ -44,8 +47,36 @@ def _sanitize(value: Any) -> Any:
     return value
 
 
+def _history_payload(report: Any) -> dict[str, Any]:
+    """Keep only high-level diagnostic context; omit raw evidence and tool output."""
+    payload = report.model_dump(mode="json") if hasattr(report, "model_dump") else report
+    if not isinstance(payload, dict):
+        raise TypeError("report must be a mapping or a Pydantic model")
+
+    findings = []
+    for finding in payload.get("findings", []):
+        if isinstance(finding, dict):
+            findings.append(
+                {
+                    "service": finding.get("service", "unknown"),
+                    "severity": finding.get("severity", "unknown"),
+                    "likely_cause": finding.get("likely_cause", ""),
+                }
+            )
+
+    compact = {
+        "overall_status": payload.get("overall_status", "unknown"),
+        "severity": payload.get("severity", "unknown"),
+        "summary": payload.get("summary", ""),
+        "affected_services": payload.get("affected_services", []),
+        "findings": findings,
+        "evidence_gaps": payload.get("evidence_gaps", []),
+    }
+    return _sanitize(compact)
+
+
 class IncidentHistoryStore:
-    """SQLite repository for explicitly opted-in, sanitized incident reports."""
+    """SQLite repository for explicitly opted-in, sanitized incident summaries."""
 
     def __init__(
         self,
@@ -94,16 +125,17 @@ class IncidentHistoryStore:
             pass
 
     def save(self, report: Any) -> int:
-        """Persist only the validated report, after recursively sanitizing text."""
-        payload = report.model_dump(mode="json") if hasattr(report, "model_dump") else report
-        if not isinstance(payload, dict):
-            raise TypeError("report must be a mapping or a Pydantic model")
-        safe_payload = _sanitize(payload)
+        """Persist a compact, sanitized report without raw evidence or tool output."""
+        safe_payload = _history_payload(report)
         encoded = json.dumps(safe_payload, sort_keys=True)
         searchable = " ".join(
             str(safe_payload.get(key, ""))
-            for key in ("summary", "affected_services", "findings",
-                        "cross_service_correlations", "evidence_gaps")
+            for key in (
+                "summary",
+                "affected_services",
+                "findings",
+                "evidence_gaps",
+            )
         ).lower()
         created_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
@@ -115,17 +147,15 @@ class IncidentHistoryStore:
                 """,
                 (
                     created_at,
-                    str(safe_payload.get("overall_status", "unknown")),
-                    str(safe_payload.get("severity", "unknown")),
-                    str(safe_payload.get("summary", "")),
+                    str(safe_payload["overall_status"]),
+                    str(safe_payload["severity"]),
+                    str(safe_payload["summary"]),
                     encoded,
                     searchable,
                 ),
             )
-            connection.execute(
-                "DELETE FROM incidents WHERE created_at < ?",
-                ((datetime.now(UTC) - timedelta(days=self.retention_days)).isoformat(),),
-            )
+            cutoff = (datetime.now(UTC) - timedelta(days=self.retention_days)).isoformat()
+            connection.execute("DELETE FROM incidents WHERE created_at < ?", (cutoff,))
             connection.execute(
                 """
                 DELETE FROM incidents WHERE id NOT IN (
@@ -143,7 +173,7 @@ class IncidentHistoryStore:
 
     def search(self, query: str, *, limit: int = 5) -> list[dict[str, Any]]:
         """Return a small set of sanitized prior reports matching query terms."""
-        terms = [term for term in re.findall(r"[a-zA-Z0-9_-]{3,}", query.lower())][:8]
+        terms = re.findall(r"[a-zA-Z0-9_-]{3,}", query.lower())[:8]
         if not terms:
             return []
         clauses = " OR ".join("search_text LIKE ?" for _ in terms)
@@ -170,7 +200,7 @@ class IncidentHistoryStore:
         ]
 
     def recent(self, *, limit: int = 5) -> list[dict[str, Any]]:
-        """Return recent sanitized incident summaries without raw tool evidence."""
+        """Return recent sanitized incident summaries."""
         with self._connect() as connection:
             rows = connection.execute(
                 """
