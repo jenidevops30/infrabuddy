@@ -58,6 +58,9 @@ def install_fake_hooks(monkeypatch):
     class AfterToolCallEvent:
         pass
 
+    strands_module = types.ModuleType("strands")
+    strands_module.__path__ = []
+    monkeypatch.setitem(sys.modules, "strands", strands_module)
     hooks_module = types.ModuleType("strands.hooks")
     hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
     hooks_module.AfterToolCallEvent = AfterToolCallEvent
@@ -299,3 +302,44 @@ def test_tool_trace_resets_between_invocations(monkeypatch):
 
     registry.callbacks[BeforeInvocationEvent](BeforeInvocationEvent())
     assert trace.as_list() == []
+
+
+
+def test_alb_tool_caps_automatic_cpu_metric_requests(monkeypatch):
+    monkeypatch.setattr(
+        strands_agent,
+        "list_load_balancers",
+        lambda clients: [{"name": "public-alb", "arn": "arn:lb", "state": "active"}],
+    )
+    monkeypatch.setattr(
+        strands_agent,
+        "get_target_groups",
+        lambda clients, arn: [
+            {"TargetGroupArn": "arn:tg", "TargetGroupName": "web"}
+        ],
+    )
+    targets = [
+        {"target_id": f"i-{index:03d}", "state": "healthy"}
+        for index in range(11)
+    ]
+    instances = [
+        {"id": f"i-{index:03d}", "state": "running", "type": "t3.small"}
+        for index in range(11)
+    ]
+    monkeypatch.setattr(strands_agent, "get_target_health", lambda clients, arn: targets)
+    monkeypatch.setattr(strands_agent, "list_instances", lambda clients: instances)
+    metric_calls = []
+    monkeypatch.setattr(
+        strands_agent,
+        "get_ec2_cpu",
+        lambda clients, instance_id, minutes: (
+            metric_calls.append(instance_id) or []
+        ),
+    )
+    agent = make_agent(monkeypatch)
+    tool = next(t for t in agent.tools if t.__name__ == "get_load_balancer_target_health")
+
+    result = json.loads(tool("public-alb"))
+    output_targets = result["target_groups"][0]["targets"]
+    assert len(metric_calls) == 10
+    assert output_targets[10]["ec2_correlation"]["cpu_metrics_skipped"]
