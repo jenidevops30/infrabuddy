@@ -7,6 +7,8 @@ import types
 import pytest
 
 import agent.strands_agent as strands_agent
+from agent.investigation_trace import ToolExecutionTrace
+from agent.report import IncidentReport
 
 
 class FakeAgent:
@@ -55,6 +57,8 @@ def test_factory_registers_read_only_tools(monkeypatch):
         "get_load_balancer_target_health",
     }
     assert agent.kwargs["model"].kwargs["model_id"] == "amazon.nova-pro-v1:0"
+    assert agent.kwargs["structured_output_model"] is IncidentReport
+    assert agent.kwargs["hooks"] == []
 
 
 def test_snapshot_tool_reuses_existing_health_collector(monkeypatch):
@@ -137,9 +141,97 @@ def test_alb_tool_reuses_existing_target_health_collectors(monkeypatch):
         "get_target_health",
         lambda clients, arn: [{"target_id": "i-123", "state": "healthy"}],
     )
+    monkeypatch.setattr(
+        strands_agent,
+        "list_instances",
+        lambda clients: [{"id": "i-123", "state": "running", "type": "t3.small"}],
+    )
+    monkeypatch.setattr(
+        strands_agent,
+        "get_ec2_cpu",
+        lambda clients, instance_id, minutes: [{"average": 18.2}],
+    )
     agent = make_agent(monkeypatch)
     tool = next(t for t in agent.tools if t.__name__ == "get_load_balancer_target_health")
 
     result = json.loads(tool("public-alb"))
-    assert result["target_groups"][0]["targets"][0]["state"] == "healthy"
+    target = result["target_groups"][0]["targets"][0]
+    assert target["state"] == "healthy"
+    assert target["ec2_correlation"]["matched"] is True
+    assert target["ec2_correlation"]["cpu_30m"] == [{"average": 18.2}]
     assert json.loads(tool("missing-alb"))["error"]
+
+
+
+def test_tool_trace_records_only_tool_metadata(monkeypatch):
+    class BeforeInvocationEvent:
+        pass
+
+    class AfterToolCallEvent:
+        pass
+
+    hooks_module = types.ModuleType("strands.hooks")
+    hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
+    hooks_module.AfterToolCallEvent = AfterToolCallEvent
+    monkeypatch.setitem(sys.modules, "strands.hooks", hooks_module)
+
+    class Registry:
+        def __init__(self):
+            self.callbacks = {}
+
+        def add_callback(self, event_type, callback):
+            self.callbacks[event_type] = callback
+
+    trace = ToolExecutionTrace()
+    registry = Registry()
+    trace.register_hooks(registry)
+
+    registry.callbacks[BeforeInvocationEvent](BeforeInvocationEvent())
+    event = types.SimpleNamespace(
+        tool_use={"name": "get_rds_metrics", "input": {"db_instance_identifier": "private-db"}},
+        result={"status": "success", "content": [{"text": "sensitive payload"}]},
+        duration=0.125,
+    )
+    registry.callbacks[AfterToolCallEvent](event)
+
+    recorded = trace.as_list()
+    assert recorded == [
+        {"tool": "get_rds_metrics", "status": "success", "duration_ms": 125.0}
+    ]
+    assert "private-db" not in json.dumps(recorded)
+    assert "sensitive payload" not in json.dumps(recorded)
+
+
+def test_tool_trace_resets_between_invocations(monkeypatch):
+    class BeforeInvocationEvent:
+        pass
+
+    class AfterToolCallEvent:
+        pass
+
+    hooks_module = types.ModuleType("strands.hooks")
+    hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
+    hooks_module.AfterToolCallEvent = AfterToolCallEvent
+    monkeypatch.setitem(sys.modules, "strands.hooks", hooks_module)
+
+    class Registry:
+        def __init__(self):
+            self.callbacks = {}
+
+        def add_callback(self, event_type, callback):
+            self.callbacks[event_type] = callback
+
+    trace = ToolExecutionTrace()
+    registry = Registry()
+    trace.register_hooks(registry)
+    registry.callbacks[AfterToolCallEvent](
+        types.SimpleNamespace(
+            tool_use={"name": "first_tool"},
+            result={"status": "success"},
+            duration=0.01,
+        )
+    )
+    assert len(trace.as_list()) == 1
+
+    registry.callbacks[BeforeInvocationEvent](BeforeInvocationEvent())
+    assert trace.as_list() == []
