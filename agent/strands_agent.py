@@ -172,6 +172,8 @@ def create_strands_agent(
         instances_by_id = {item["id"]: item for item in list_instances(clients)}
         target_groups = get_target_groups(clients, load_balancer["arn"])
         result = []
+        cpu_metric_targets = 0
+        max_cpu_metric_targets = 10
         for target_group in target_groups:
             targets = get_target_health(clients, target_group["TargetGroupArn"])
             for target in targets:
@@ -188,7 +190,7 @@ def create_strands_agent(
                     "instance_state": instance["state"],
                     "instance_type": instance["type"],
                 }
-                if instance["state"] == "running":
+                if instance["state"] == "running" and cpu_metric_targets < max_cpu_metric_targets:
                     try:
                         correlation["cpu_30m"] = get_ec2_cpu(
                             clients,
@@ -197,6 +199,12 @@ def create_strands_agent(
                         )
                     except Exception as exc:
                         correlation["cpu_metrics_unavailable"] = type(exc).__name__
+                    cpu_metric_targets += 1
+                elif instance["state"] == "running":
+                    correlation["cpu_metrics_skipped"] = (
+                        "Per-ALB collection limit reached; use get_ec2_cpu_metrics "
+                        "for a specific instance if more evidence is needed."
+                    )
                 target["ec2_correlation"] = correlation
 
             result.append(
