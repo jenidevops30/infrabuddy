@@ -19,7 +19,9 @@ EC2 state and CPU metrics, and inspect RDS metrics when database symptoms or
 evidence make that relevant.
 
 The ALB tool adds EC2 context only when a target ID matches an EC2 instance in
-the configured region. IP-based or otherwise unmapped targets are explicitly
+the configured region. It automatically requests CPU metrics for at most 10
+matched instances per ALB tool call; use the targeted EC2 metrics tool for
+additional instances. IP-based or otherwise unmapped targets are explicitly
 marked as not correlated. A correlation is not proof of causation.
 
 ## Read-only tools
