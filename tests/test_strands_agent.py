@@ -46,6 +46,20 @@ def make_agent(monkeypatch, clients=object()):
     )
 
 
+def test_factory_registers_optional_trace_hook(monkeypatch):
+    trace = ToolExecutionTrace()
+    agent = make_agent(monkeypatch)
+    # The factory accepts the trace and passes it to Strands as a hook provider.
+    agent = strands_agent.create_strands_agent(
+        object(),
+        model_id="amazon.nova-pro-v1:0",
+        region="us-east-1",
+        profile="dev",
+        trace=trace,
+    )
+    assert agent.kwargs["hooks"] == [trace]
+
+
 def test_factory_registers_read_only_tools(monkeypatch):
     agent = make_agent(monkeypatch)
 
@@ -170,6 +184,9 @@ def test_tool_trace_records_only_tool_metadata(monkeypatch):
     class AfterToolCallEvent:
         pass
 
+    strands_module = types.ModuleType("strands")
+    strands_module.__path__ = []
+    monkeypatch.setitem(sys.modules, "strands", strands_module)
     hooks_module = types.ModuleType("strands.hooks")
     hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
     hooks_module.AfterToolCallEvent = AfterToolCallEvent
