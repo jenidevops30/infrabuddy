@@ -127,3 +127,36 @@ account.
 - The first integration explicitly requires MODEL_PROVIDER=bedrock.
   Existing non-Bedrock provider support remains available through the legacy
   InfraBuddy entry point.
+
+
+## Milestone 3: local incident history
+
+Incident history is opt-in. Pass `--history` to enable local persistence and
+make the `search_incident_history` read-only tool available to the agent:
+
+~~~bash
+uv run infrabuddy-strands --history "Investigate elevated ALB latency"
+~~~
+
+The default database is
+`~/.local/share/infrabuddy/incidents.sqlite3`. Override it with the
+`INFRABUDDY_HISTORY_DB` environment variable. The store uses SQLite and
+requires no additional AWS resources or cloud storage charges.
+
+Only the validated incident report is considered for persistence. Before
+writing, the store redacts common AWS resource identifiers, ARNs, IPv4
+addresses, email addresses, access-key-shaped values, and common credential
+assignments. Raw AWS tool responses, tool arguments, credentials, and the
+original user prompt are not stored. Historical matches are advisory context;
+similar symptoms do not prove the same root cause.
+
+The default retention policy keeps at most 200 reports and removes reports
+older than 90 days. The database directory is created with owner-only
+permissions where supported, and the database file is restricted to owner
+read/write permissions. These controls do not replace disk encryption,
+backups, host security, or an organization’s data-handling requirements.
+
+Without `--history`, no incident history database is opened or written and
+the history search tool is not registered. Users can inspect recent stored
+summaries through the Python `IncidentHistoryStore.recent()` API or remove
+the local database file when they no longer want to retain the history.
