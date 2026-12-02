@@ -1,7 +1,7 @@
 """Strands-based, read-only AWS troubleshooting agent.
 
-This adapter reuses InfraBuddy's existing boto3 collectors. It does not
-replace the legacy LLM pipeline and it does not expose mutating AWS tools.
+The Strands agent reuses InfraBuddy's existing boto3 collectors and returns a
+validated incident report. It never exposes mutating AWS tools.
 """
 
 from __future__ import annotations
@@ -11,6 +11,8 @@ from typing import Any
 
 import boto3
 
+from agent.investigation_trace import ToolExecutionTrace
+from agent.report import IncidentReport
 from aws.alb import get_target_groups, get_target_health, list_load_balancers
 from aws.cloudwatch import get_ec2_cpu, get_rds_metric
 from aws.ec2 import list_instances
@@ -18,14 +20,36 @@ from aws.health import get_health_snapshot
 from aws.rds import list_db_instances
 
 
-SYSTEM_PROMPT = """You are InfraBuddy, an AWS infrastructure troubleshooting assistant.
+SYSTEM_PROMPT = """You are InfraBuddy, an evidence-driven AWS infrastructure investigator.
 
-Use the available read-only tools to gather current evidence before diagnosing.
-Base every finding on tool output. Clearly separate observed facts from
-hypotheses, state when evidence is missing, and recommend the next safe
-investigation step. Never claim that an action was performed. Never attempt
-to modify AWS resources, change configuration, restart services, or expose
-credentials or secrets. Do not ask the user to paste credentials.
+Investigation workflow:
+1. For broad health questions, call get_infrastructure_snapshot first.
+2. For application errors, latency, or unavailable endpoints, inspect the
+   relevant ALB and target health. Correlate registered EC2 instance targets
+   with their EC2 state and CPU evidence when available.
+3. If targets are healthy but application symptoms persist, inspect EC2 CPU
+   and RDS CPU, DatabaseConnections, and FreeStorageSpace metrics as relevant.
+   Use the resource identifiers returned by inventory tools; do not guess IDs.
+4. Compare timestamps and service relationships before proposing a likely
+   cause. A correlation is not proof of causation.
+5. Gather enough evidence to support or reject plausible hypotheses, then
+   return the requested structured incident report.
+
+Evidence rules:
+- Use only tool output. Do not invent resource names, metric values, thresholds,
+  timestamps, topology, or relationships.
+- Distinguish observed facts from hypotheses and state confidence honestly.
+- Treat empty or missing CloudWatch datapoints as unavailable evidence, not zero.
+- If an identifier is an IP address or otherwise cannot be mapped to an EC2
+  instance, explicitly say the instance-level correlation is unavailable.
+- Report evidence gaps and safe next investigation steps.
+
+Safety rules:
+- All AWS tools are read-only. Never attempt to modify AWS resources, restart
+  services, change configuration, deploy code, or execute remediation.
+- Never claim an action was performed unless a read-only tool returned evidence.
+- Do not expose credentials, secrets, or sensitive request parameters.
+- Recommendations are advisory and require operator review.
 """
 
 
@@ -35,11 +59,13 @@ def create_strands_agent(
     model_id: str = "amazon.nova-pro-v1:0",
     region: str = "us-east-1",
     profile: str | None = None,
+    trace: ToolExecutionTrace | None = None,
 ) -> Any:
     """Create a Strands Agent using existing InfraBuddy AWS collectors.
 
     Strands is imported lazily so the legacy InfraBuddy CLI and provider
-    abstraction remain usable independently of this integration.
+    abstraction remain usable independently of this integration. Pass a
+    ToolExecutionTrace to capture safe per-tool metadata for the invocation.
     """
     try:
         from strands import Agent, tool
@@ -127,7 +153,7 @@ def create_strands_agent(
 
     @tool
     def get_load_balancer_target_health(load_balancer_name: str) -> str:
-        """Get target-group membership and target health for an Application Load Balancer.
+        """Get ALB target health and correlate instance targets with EC2 state and CPU.
 
         Args:
             load_balancer_name: Exact load balancer name in the configured region.
@@ -143,17 +169,41 @@ def create_strands_agent(
         if load_balancer is None:
             return json.dumps({"error": "Load balancer not found in configured region"})
 
+        instances_by_id = {item["id"]: item for item in list_instances(clients)}
         target_groups = get_target_groups(clients, load_balancer["arn"])
         result = []
         for target_group in target_groups:
+            targets = get_target_health(clients, target_group["TargetGroupArn"])
+            for target in targets:
+                instance = instances_by_id.get(target["target_id"])
+                if instance is None:
+                    target["ec2_correlation"] = {
+                        "matched": False,
+                        "reason": "Target is not mapped to an EC2 instance ID in this region",
+                    }
+                    continue
+
+                correlation: dict[str, Any] = {
+                    "matched": True,
+                    "instance_state": instance["state"],
+                    "instance_type": instance["type"],
+                }
+                if instance["state"] == "running":
+                    try:
+                        correlation["cpu_30m"] = get_ec2_cpu(
+                            clients,
+                            instance["id"],
+                            minutes=30,
+                        )
+                    except Exception as exc:
+                        correlation["cpu_metrics_unavailable"] = type(exc).__name__
+                target["ec2_correlation"] = correlation
+
             result.append(
                 {
                     "target_group_arn": target_group["TargetGroupArn"],
                     "target_group_name": target_group["TargetGroupName"],
-                    "targets": get_target_health(
-                        clients,
-                        target_group["TargetGroupArn"],
-                    ),
+                    "targets": targets,
                 }
             )
         return json.dumps(
@@ -166,6 +216,7 @@ def create_strands_agent(
             default=str,
         )
 
+    hooks = [trace] if trace is not None else []
     return Agent(
         model=model,
         tools=[
@@ -175,5 +226,7 @@ def create_strands_agent(
             get_load_balancer_target_health,
         ],
         system_prompt=SYSTEM_PROMPT,
+        structured_output_model=IncidentReport,
+        hooks=hooks,
         callback_handler=None,
     )
