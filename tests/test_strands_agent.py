@@ -7,6 +7,7 @@ import types
 import pytest
 
 import agent.strands_agent as strands_agent
+from agent.history import IncidentHistoryStore
 from agent.investigation_trace import ToolExecutionTrace
 from agent.report import IncidentReport
 
@@ -40,7 +41,7 @@ def install_fake_strands(monkeypatch):
     )
 
 
-def make_agent(monkeypatch, clients=None, trace=None):
+def make_agent(monkeypatch, clients=None, trace=None, history_store=None):
     install_fake_strands(monkeypatch)
     return strands_agent.create_strands_agent(
         clients if clients is not None else object(),
@@ -48,6 +49,7 @@ def make_agent(monkeypatch, clients=None, trace=None):
         region="us-east-1",
         profile="dev",
         trace=trace,
+        history_store=history_store,
     )
 
 
@@ -343,3 +345,30 @@ def test_alb_tool_caps_automatic_cpu_metric_requests(monkeypatch):
     output_targets = result["target_groups"][0]["targets"]
     assert len(metric_calls) == 10
     assert output_targets[10]["ec2_correlation"]["cpu_metrics_skipped"]
+
+
+
+def test_history_search_tool_is_only_registered_when_enabled(monkeypatch, tmp_path):
+    store = IncidentHistoryStore(tmp_path / "history.sqlite3")
+    store.save(
+        {
+            "overall_status": "degraded",
+            "severity": "medium",
+            "summary": "ALB latency increased",
+            "affected_services": ["ALB"],
+            "findings": [],
+            "cross_service_correlations": [],
+            "evidence_gaps": [],
+        }
+    )
+    agent = make_agent(monkeypatch, history_store=store)
+    tool = next(t for t in agent.tools if t.__name__ == "search_incident_history")
+
+    result = json.loads(tool("ALB latency"))
+    assert result["count"] == 1
+    assert result["matches"][0]["summary"] == "ALB latency increased"
+
+    disabled_agent = make_agent(monkeypatch)
+    assert "search_incident_history" not in {
+        registered_tool.__name__ for registered_tool in disabled_agent.tools
+    }
