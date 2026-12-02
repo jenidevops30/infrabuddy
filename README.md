@@ -150,6 +150,20 @@ uv run pytest tests/test_strands_agent.py
 See [Strands integration details](docs/STRANDS_INTEGRATION.md) for architecture,
 setup, tools, report schema, trace behavior, and security notes.
 
+### Local incident history (opt-in)
+
+Enable local history when you want InfraBuddy to compare an investigation
+with earlier sanitized reports:
+
+~~~bash
+uv run infrabuddy-strands --history "Investigate elevated ALB latency"
+~~~
+
+History uses SQLite on the local machine; it does not require S3 or other AWS
+storage. It stores sanitized report summaries only, with a default limit of
+200 records and 90-day retention. Without `--history`, nothing is persisted.
+See the [history and privacy notes](docs/STRANDS_INTEGRATION.md#milestone-3-local-incident-history).
+
 ## Testing
 
 Use the project test suite to verify behavior before deployment:
