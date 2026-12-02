@@ -15,7 +15,7 @@ class ToolExecutionTrace:
     def __init__(self) -> None:
         self._events: list[dict[str, Any]] = []
 
-    def register_hooks(self, registry: Any) -> None:
+    def register_hooks(self, registry: Any, **kwargs: Any) -> None:
         """Register reset and tool-completion callbacks with Strands."""
         from strands.hooks import AfterToolCallEvent, BeforeInvocationEvent
 
