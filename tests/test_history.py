@@ -49,6 +49,7 @@ def test_save_and_search_stores_sanitized_report(tmp_path):
     assert "ops@example.com" not in serialized
     assert "AKIA1234567890ABCDEF" not in serialized
     assert "[REDACTED_INSTANCE_ID]" in serialized
+    assert "evidence" not in matches[0]["report"]["findings"][0]
 
 
 def test_search_is_parameterized_and_returns_no_match(tmp_path):
