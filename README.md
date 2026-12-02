@@ -109,6 +109,28 @@ uv run python main.py
 uv run infrabuddy
 ```
 
+## Strands-powered troubleshooting (new)
+
+InfraBuddy now includes an additive Strands Agents runtime that reuses the
+existing AWS collectors. Its initial tools are read-only and cover the
+infrastructure snapshot, EC2 CPU metrics, RDS metrics, and ALB target health.
+The original CLI and provider abstraction remain available.
+
+Install and run the Strands entry point:
+
+~~~bash
+uv sync
+uv run infrabuddy-strands
+uv run infrabuddy-strands "Investigate unhealthy targets behind my ALB"
+~~~
+
+The initial Strands runtime uses Amazon Bedrock. Configure AWS credentials,
+read-only AWS permissions, Bedrock model access, and the existing
+MODEL_PROVIDER=bedrock / MODEL_NAME settings first.
+
+See [Strands integration details](docs/STRANDS_INTEGRATION.md) for setup,
+available tools, and security notes.
+
 ## Testing
 
 Use the project test suite to verify behavior before deployment:
