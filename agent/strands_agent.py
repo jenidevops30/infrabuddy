@@ -35,7 +35,7 @@ def create_strands_agent(
     model_id: str = "amazon.nova-pro-v1:0",
     region: str = "us-east-1",
     profile: str | None = None,
-):
+) -> Any:
     """Create a Strands Agent using existing InfraBuddy AWS collectors.
 
     Strands is imported lazily so the legacy InfraBuddy CLI and provider
