@@ -187,6 +187,9 @@ def test_tool_trace_records_only_tool_metadata(monkeypatch):
     strands_module = types.ModuleType("strands")
     strands_module.__path__ = []
     monkeypatch.setitem(sys.modules, "strands", strands_module)
+    strands_module = types.ModuleType("strands")
+    strands_module.__path__ = []
+    monkeypatch.setitem(sys.modules, "strands", strands_module)
     hooks_module = types.ModuleType("strands.hooks")
     hooks_module.BeforeInvocationEvent = BeforeInvocationEvent
     hooks_module.AfterToolCallEvent = AfterToolCallEvent
