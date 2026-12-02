@@ -31,7 +31,7 @@ def main() -> None:
         )
 
     logging.basicConfig(level=settings.log_level.upper())
-    clients = AWSClients(settings.aws_region)
+    clients = AWSClients(settings.aws_region, profile=settings.aws_profile)
     agent = create_strands_agent(
         clients,
         model_id=settings.model_name,
