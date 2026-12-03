@@ -109,6 +109,61 @@ uv run python main.py
 uv run infrabuddy
 ```
 
+## Strands-powered troubleshooting (new)
+
+InfraBuddy now includes an additive Strands Agents runtime that reuses the
+existing AWS collectors. Its initial tools are read-only and cover the
+infrastructure snapshot, EC2 CPU metrics, RDS metrics, and ALB target health.
+The original CLI and provider abstraction remain available.
+
+Install and run the Strands entry point:
+
+~~~bash
+uv sync
+uv run infrabuddy-strands
+uv run infrabuddy-strands "Investigate unhealthy targets behind my ALB"
+~~~
+
+The initial Strands runtime uses Amazon Bedrock. Configure AWS credentials,
+read-only AWS permissions, Bedrock model access, and the existing
+MODEL_PROVIDER=bedrock / MODEL_NAME settings first.
+
+See [Strands integration details](docs/STRANDS_INTEGRATION.md) for setup,
+available tools, and security notes.
+
+## Strands-powered troubleshooting
+
+InfraBuddy includes a Strands Agents runtime that reuses the existing AWS
+collectors for multi-step, read-only investigation. It correlates ALB target
+health with matching EC2 instance state and CPU metrics, inspects RDS metrics
+when relevant, and returns a validated incident report with evidence gaps and
+recommended next checks. A privacy-conscious tool trace records tool names,
+outcomes, and duration without storing tool arguments or response payloads.
+
+~~~bash
+uv sync
+uv run infrabuddy-strands
+uv run infrabuddy-strands "Investigate elevated application latency across ALB, EC2, and RDS"
+uv run pytest tests/test_strands_agent.py
+~~~
+
+See [Strands integration details](docs/STRANDS_INTEGRATION.md) for architecture,
+setup, tools, report schema, trace behavior, and security notes.
+
+### Local incident history (opt-in)
+
+Enable local history when you want InfraBuddy to compare an investigation
+with earlier sanitized reports:
+
+~~~bash
+uv run infrabuddy-strands --history "Investigate elevated ALB latency"
+~~~
+
+History uses SQLite on the local machine; it does not require S3 or other AWS
+storage. It stores sanitized report summaries only, with a default limit of
+200 records and 90-day retention. Without `--history`, nothing is persisted.
+See the [history and privacy notes](docs/STRANDS_INTEGRATION.md#milestone-3-local-incident-history).
+
 ## Testing
 
 Use the project test suite to verify behavior before deployment:

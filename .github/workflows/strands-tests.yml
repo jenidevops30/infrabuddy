@@ -1,0 +1,35 @@
+name: Strands integration tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feature/strands-agent-integration
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install project and development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run Strands integration tests
+        run: pytest -q tests/test_strands_agent.py tests/test_history.py
+
+      - name: Lint Strands integration
+        run: |
+          ruff check agent/strands_agent.py agent/strands_cli.py agent/investigation_trace.py agent/report.py agent/history.py tests/test_strands_agent.py tests/test_history.py
