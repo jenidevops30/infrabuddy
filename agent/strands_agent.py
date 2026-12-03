@@ -9,8 +9,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from botocore.exceptions import BotoCoreError, ClientError
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 
 from agent.history import IncidentHistoryStore
 from agent.investigation_trace import ToolExecutionTrace
