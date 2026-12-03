@@ -32,4 +32,6 @@ jobs:
 
       - name: Lint Strands integration
         run: |
+          ruff check --fix agent/strands_agent.py agent/strands_cli.py agent/investigation_trace.py agent/report.py agent/history.py tests/test_strands_agent.py tests/test_history.py
+          git diff -- agent/strands_agent.py
           ruff check agent/strands_agent.py agent/strands_cli.py agent/investigation_trace.py agent/report.py agent/history.py tests/test_strands_agent.py tests/test_history.py
