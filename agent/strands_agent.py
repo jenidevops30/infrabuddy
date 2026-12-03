@@ -10,6 +10,7 @@ import json
 from typing import Any
 
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 
 from agent.history import IncidentHistoryStore
 from agent.investigation_trace import ToolExecutionTrace
@@ -202,7 +203,7 @@ def create_strands_agent(
                             instance["id"],
                             minutes=30,
                         )
-                    except Exception as exc:
+                    except (BotoCoreError, ClientError) as exc:
                         correlation["cpu_metrics_unavailable"] = type(exc).__name__
                     cpu_metric_targets += 1
                 elif instance["state"] == "running":
