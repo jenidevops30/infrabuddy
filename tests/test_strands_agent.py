@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-import agent.strands_agent as strands_agent
+from agent import strands_agent
 from agent.history import IncidentHistoryStore
 from agent.investigation_trace import ToolExecutionTrace
 from agent.report import IncidentReport
