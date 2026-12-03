@@ -21,7 +21,6 @@ from aws.ec2 import list_instances
 from aws.health import get_health_snapshot
 from aws.rds import list_db_instances
 
-
 SYSTEM_PROMPT = """You are InfraBuddy, an evidence-driven AWS infrastructure investigator.
 
 Investigation workflow:
