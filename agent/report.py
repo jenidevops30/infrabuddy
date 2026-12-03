@@ -6,7 +6,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-
 Severity = Literal["critical", "high", "medium", "low", "informational", "unknown"]
 
 
