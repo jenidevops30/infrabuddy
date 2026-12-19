@@ -52,7 +52,6 @@ Resources:
           MODEL_NAME: !Ref ModelName
           API_KEY: !Ref ApiKey
           ENABLE_SAMPLE_MODE: "false"
-          AWS_REGION: !Ref 'AWS::Region'
           SLACK_BOT_TOKEN: !Ref SlackBotToken
           SLACK_SIGNING_SECRET: !Ref SlackSigningSecret
           MICROSOFT_APP_ID: !Ref MicrosoftAppId
