@@ -1071,12 +1071,18 @@ server.setRequestHandler(ReadResourceRequest, async (request) => {
       ],
     };
   } catch (error) {
+    console.error(JSON.stringify({
+      event: "mcp_resource_error",
+      uri,
+      error_type: error && error.name ? error.name : "Error",
+      timestamp: new Date().toISOString(),
+    }));
     return {
       contents: [
         {
           uri,
           mimeType: "application/json",
-          text: JSON.stringify({ error: error.message }, null, 2),
+          text: JSON.stringify({ error: "AWS resource read failed. Check server logs for the correlation event." }),
         },
       ],
     };
