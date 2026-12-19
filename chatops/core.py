@@ -41,7 +41,7 @@ async def run_analysis(service: str = "all") -> AnalysisResult:
     logger.info("ChatOps analysis requested: service=%s region=%s", service, region)
 
     try:
-        aws = AWSClients(region)
+        aws = AWSClients(region, profile=settings.aws_profile)
         evidence = build_evidence(aws)
     except Exception:
         logger.exception("AWS evidence collection failed")
@@ -79,7 +79,7 @@ async def run_analysis(service: str = "all") -> AnalysisResult:
             region=region,
             service_filter=service,
             analysis="",
-            error="LLM analysis failed; no diagnosis was generated.",
+            error="LLM analysis failed or returned an invalid diagnosis.",
         )
     finally:
         await llm.close()
@@ -91,7 +91,7 @@ async def run_status() -> dict:
     try:
         from aws.health import get_health_snapshot
 
-        aws = AWSClients(region)
+        aws = AWSClients(region, profile=settings.aws_profile)
         snapshot = get_health_snapshot(aws)
         return {"success": True, "region": region, "snapshot": snapshot}
     except Exception:
