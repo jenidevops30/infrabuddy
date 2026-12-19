@@ -144,7 +144,6 @@ const {
 const {
   NeptuneClient,
 } = require("@aws-sdk/client-neptune");
-const {
 const ec2Client = new EC2Client({});
 const cloudFrontClient = new CloudFrontClient({});
 const elbv2Client = new ELBv2Client({});
