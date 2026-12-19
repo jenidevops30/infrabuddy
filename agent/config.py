@@ -18,6 +18,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
+        env_ignore_empty=True,
     )
     
     # Model Provider Configuration
@@ -77,7 +78,8 @@ class Settings(BaseSettings):
     # Security Configuration
     api_key: Optional[str] = Field(
         default=None,
-        description="API key for authentication (optional in dev)",
+        min_length=32,
+        description="Bearer token for protected API routes (minimum 32 characters)",
     )
     cors_origins: list[str] = Field(
         default=["http://localhost:3000", "http://localhost:5173"],
