@@ -25,6 +25,10 @@ jobs:
         run: ruff check . --select E4,E7,E9
       - name: Test
         run: pytest -q
+      - name: Dependency audit
+        run: |
+          python -m pip install pip-audit
+          pip-audit
 
   mcp:
     runs-on: ubuntu-latest
@@ -37,3 +41,5 @@ jobs:
         run: npm install --prefix mcp-server
       - name: Check MCP JavaScript syntax
         run: npm run check --prefix mcp-server
+      - name: Audit MCP dependencies
+        run: npm audit --prefix mcp-server --audit-level=high
