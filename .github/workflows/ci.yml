@@ -59,6 +59,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build Terraform Lambda ZIP package
+        run: |
+          bash scripts/build_lambda_zip.sh
+          python -c "from zipfile import ZipFile; z=ZipFile('infrabuddy_lambda.zip'); assert 'server.py' in z.namelist(); assert 'mangum' in '\n'.join(z.namelist()); print('Lambda ZIP contents verified')"
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
