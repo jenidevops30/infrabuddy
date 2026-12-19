@@ -25,7 +25,9 @@ def main():
 
     print("Collecting AWS evidence...")
     try:
-        evidence = build_evidence(AWSClients(settings.aws_region))
+        evidence = build_evidence(
+            AWSClients(settings.aws_region, profile=settings.aws_profile)
+        )
     except Exception:
         logger.exception("Failed to collect AWS evidence")
         print("\nAWS evidence collection failed. No diagnosis will be generated from synthetic data.")
@@ -38,7 +40,7 @@ def main():
         response = llm.analyze(prompt)
     except Exception:
         logger.exception("Analysis failed")
-        print("\nAnalysis failed.")
+        print("\nAnalysis failed or the model returned an invalid diagnosis.")
         sys.exit(1)
     finally:
         try:
