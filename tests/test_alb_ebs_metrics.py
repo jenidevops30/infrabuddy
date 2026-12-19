@@ -1,6 +1,8 @@
 from unittest.mock import Mock
 
-from aws.cloudwatch import get_target_group_metric
+import pytest
+
+from aws.cloudwatch import get_ebs_metric, get_target_group_metric
 from aws.metrics import get_alb_evidence, get_ebs_evidence
 
 
@@ -32,6 +34,25 @@ def test_target_group_gauge_metrics_use_average_statistic():
     assert clients.cloudwatch.get_metric_statistics.call_args.kwargs["Statistics"] == ["Average"]
 
 
+@pytest.mark.parametrize(
+    ("metric_name", "expected_statistic"),
+    [
+        ("VolumeReadBytes", "Sum"),
+        ("VolumeWriteBytes", "Sum"),
+        ("VolumeQueueLength", "Average"),
+    ],
+)
+def test_ebs_metric_uses_semantically_correct_statistic(metric_name, expected_statistic):
+    clients = Mock()
+    clients.cloudwatch.get_metric_statistics.return_value = {"Datapoints": []}
+
+    get_ebs_metric(clients, "vol-123", metric_name)
+
+    assert clients.cloudwatch.get_metric_statistics.call_args.kwargs["Statistics"] == [
+        expected_statistic
+    ]
+
+
 def test_alb_evidence_collects_load_balancer_and_target_group_metrics(monkeypatch):
     import aws.metrics as metrics
 
@@ -41,7 +62,10 @@ def test_alb_evidence_collects_load_balancer_and_target_group_metrics(monkeypatc
         Mock(),
         [{
             "name": "public", "state": "active", "type": "application", "arn_suffix": "app/public/123",
-            "target_groups": [{"name": "web", "arn": "arn:aws:elasticloadbalancing:region:account:targetgroup/web/123"}],
+            "target_groups": [{
+                "name": "web",
+                "arn": "arn:aws:elasticloadbalancing:region:account:targetgroup/web/123",
+            }],
         }],
     )
     assert result[0]["request_count_30m"]["latest"] == 3
