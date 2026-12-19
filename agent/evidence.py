@@ -31,6 +31,9 @@ def build_evidence(clients):
         else "PARTIAL" if any(status == "SUCCESS" for status in statuses)
         else "FAILED"
     )
+    if collection["overall"] == "FAILED":
+        raise RuntimeError("All AWS inventory and metric collectors failed; refusing to generate a diagnosis.")
+
     return {
         "region": infrastructure["region"],
         "collected_at": datetime.now(timezone.utc).isoformat(),
