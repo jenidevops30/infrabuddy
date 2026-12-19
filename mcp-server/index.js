@@ -133,7 +133,7 @@ const {
   PollyClient,
 } = require("@aws-sdk/client-polly");
 const {
-  ElasticacheClient,
+  ElastiCacheClient,
   DescribeCacheClustersCommand,
 } = require("@aws-sdk/client-elasticache");
 const {
@@ -173,7 +173,7 @@ const textractClient = new TextractClient({});
 const rekognitionClient = new RekognitionClient({});
 const translateClient = new TranslateClient({});
 const pollyClient = new PollyClient({});
-const elasticacheClient = new ElasticacheClient({});
+const elasticacheClient = new ElastiCacheClient({});
 const daxClient = new DAXClient({});
 const memoryDBClient = new MemoryDBClient({});
 const neptuneClient = new NeptuneClient({});
