@@ -2,9 +2,9 @@ const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { parseAllowedResources, isResourceAllowed } = require("./access-policy");
 const {
-  ListResourcesRequest,
-  ReadResourceRequest,
-  ListResourceTemplatesRequest,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
+  ListResourceTemplatesRequestSchema,
 } = require("@modelcontextprotocol/sdk/types.js");
 
 // AWS SDK clients
@@ -22,7 +22,7 @@ const {
   ListDistributionsCommand,
 } = require("@aws-sdk/client-cloudfront");
 const {
-  ELBv2Client,
+  ElasticLoadBalancingV2Client,
   DescribeLoadBalancersCommand,
   DescribeTargetGroupsCommand,
   DescribeListenersCommand,
@@ -133,7 +133,7 @@ const {
   PollyClient,
 } = require("@aws-sdk/client-polly");
 const {
-  ElasticacheClient,
+  ElastiCacheClient,
   DescribeCacheClustersCommand,
 } = require("@aws-sdk/client-elasticache");
 const {
@@ -147,7 +147,7 @@ const {
 } = require("@aws-sdk/client-neptune");
 const ec2Client = new EC2Client({});
 const cloudFrontClient = new CloudFrontClient({});
-const elbv2Client = new ELBv2Client({});
+const elbv2Client = new ElasticLoadBalancingV2Client({});
 const route53ResolverClient = new Route53ResolverClient({});
 const cloudWatchClient = new CloudWatchClient({});
 const cloudWatchLogsClient = new CloudWatchLogsClient({});
@@ -173,7 +173,7 @@ const textractClient = new TextractClient({});
 const rekognitionClient = new RekognitionClient({});
 const translateClient = new TranslateClient({});
 const pollyClient = new PollyClient({});
-const elasticacheClient = new ElasticacheClient({});
+const elasticacheClient = new ElastiCacheClient({});
 const daxClient = new DAXClient({});
 const memoryDBClient = new MemoryDBClient({});
 const neptuneClient = new NeptuneClient({});
@@ -196,7 +196,7 @@ const server = new Server(
 );
 
 // Set up resource listing handler
-server.setRequestHandler(ListResourcesRequest, async () => {
+server.setRequestHandler(ListResourcesRequestSchema, async () => {
   return {
     resources: [
       // EC2 Resources
@@ -451,7 +451,7 @@ server.setRequestHandler(ListResourcesRequest, async () => {
 });
 
 // Set up resource reading handler
-server.setRequestHandler(ReadResourceRequest, async (request) => {
+server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
   const uri = request.params.uri;
   if (!isResourceAllowed(uri, allowedResourceUris)) {
     console.error(JSON.stringify({ event: "mcp_resource_denied", uri, timestamp: new Date().toISOString() }));
@@ -1030,7 +1030,7 @@ server.setRequestHandler(ReadResourceRequest, async (request) => {
 });
 
 // Set up resource templates handler
-server.setRequestHandler(ListResourceTemplatesRequest, async () => {
+server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
   return {
     resourceTemplates: [],
   };
