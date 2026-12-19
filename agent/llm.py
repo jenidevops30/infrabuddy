@@ -6,7 +6,6 @@ import asyncio
 import logging
 from typing import Optional
 
-from agent.config import get_settings
 from agent.diagnosis import validate_diagnosis_content
 from agent.providers.base import ModelProvider, ModelResponse, ProviderType
 from agent.providers.factory import create_provider_with_fallback
