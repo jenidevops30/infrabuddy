@@ -52,7 +52,7 @@ resource "aws_lambda_function" "infrabuddy" {
   handler       = "server.handler"
   runtime       = "python3.12"
   timeout       = 60
-  memory_size   = 512
+  memory_size   = 1024
 
   filename         = "${path.module}/../infrabuddy_lambda.zip"
   source_code_hash = fileexists("${path.module}/../infrabuddy_lambda.zip") ? filebase64sha256("${path.module}/../infrabuddy_lambda.zip") : null
@@ -61,6 +61,10 @@ resource "aws_lambda_function" "infrabuddy" {
     variables = {
       MODEL_PROVIDER       = var.model_provider
       MODEL_NAME           = var.model_name
+      API_KEY              = var.api_key
+      ENABLE_SAMPLE_MODE   = "false"
+      MICROSOFT_APP_ID     = var.microsoft_app_id
+      MICROSOFT_APP_PASSWORD = var.microsoft_app_password
       SLACK_BOT_TOKEN      = var.slack_bot_token
       SLACK_SIGNING_SECRET = var.slack_signing_secret
     }
