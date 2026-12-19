@@ -1,5 +1,6 @@
 const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
+const { parseAllowedResources, isResourceAllowed } = require("./access-policy");
 const {
   ListResourcesRequest,
   ReadResourceRequest,
@@ -176,6 +177,10 @@ const elasticacheClient = new ElasticacheClient({});
 const daxClient = new DAXClient({});
 const memoryDBClient = new MemoryDBClient({});
 const neptuneClient = new NeptuneClient({});
+
+// MCP is fail-closed: operators must explicitly allow each resource URI.
+const allowedResourceUris = parseAllowedResources(process.env.MCP_ALLOWED_RESOURCES);
+const expectedAccountId = process.env.MCP_EXPECTED_ACCOUNT_ID;
 
 // Create MCP server
 const server = new Server(
@@ -501,14 +506,19 @@ server.setRequestHandler(ListResourcesRequest, async () => {
         description: "Neptune service",
         mimeType: "application/json",
       },
-    ],
+    ].filter((resource) => isResourceAllowed(resource.uri, allowedResourceUris)),
   };
 });
 
 // Set up resource reading handler
 server.setRequestHandler(ReadResourceRequest, async (request) => {
   const uri = request.params.uri;
-  
+  if (!isResourceAllowed(uri, allowedResourceUris)) {
+    console.error(JSON.stringify({ event: "mcp_resource_denied", uri, timestamp: new Date().toISOString() }));
+    return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify({ error: "Resource access is not allowed by MCP_ALLOWED_RESOURCES." }) }] };
+  }
+  console.error(JSON.stringify({ event: "mcp_resource_read", uri, timestamp: new Date().toISOString() }));
+
   try {
     // EC2 Resources
     if (uri === "aws://ec2/vpcs") {
@@ -1082,6 +1092,15 @@ server.setRequestHandler(ListResourceTemplatesRequest, async () => {
 
 // Start the server
 async function startServer() {
+  if (!allowedResourceUris.size) {
+    console.error("MCP is locked down: set MCP_ALLOWED_RESOURCES to a comma-separated allowlist of exact resource URIs.");
+  }
+  if (expectedAccountId) {
+    const identity = await stsClient.send(new GetCallerIdentityCommand({}));
+    if (identity.Account !== expectedAccountId) {
+      throw new Error("AWS caller account does not match MCP_EXPECTED_ACCOUNT_ID.");
+    }
+  }
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error("AWS Networking MCP Server running on stdio");
