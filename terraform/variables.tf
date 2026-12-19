@@ -35,3 +35,27 @@ variable "slack_signing_secret" {
   sensitive   = true
   description = "Slack Signing Secret"
 }
+
+variable "api_key" {
+  type        = string
+  sensitive   = true
+  description = "Bearer token for protected API routes (minimum 32 characters)."
+
+  validation {
+    condition     = length(var.api_key) >= 32
+    error_message = "api_key must be at least 32 characters long."
+  }
+}
+
+variable "microsoft_app_id" {
+  type        = string
+  default     = ""
+  description = "Microsoft Teams / Azure Bot application ID."
+}
+
+variable "microsoft_app_password" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "Microsoft Teams / Azure Bot application password."
+}
