@@ -4,6 +4,7 @@ const { parseAllowedResources, isResourceAllowed } = require("./access-policy");
 const {
   ListResourcesRequestSchema,
   ReadResourceRequestSchema,
+  ListResourceTemplatesRequestSchema,
 } = require("@modelcontextprotocol/sdk/types.js");
 
 // AWS SDK clients
@@ -1029,7 +1030,7 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
 });
 
 // Set up resource templates handler
-server.setRequestHandler(ListResourceTemplatesRequest, async () => {
+server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
   return {
     resourceTemplates: [],
   };
