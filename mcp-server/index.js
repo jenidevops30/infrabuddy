@@ -22,7 +22,7 @@ const {
   ListDistributionsCommand,
 } = require("@aws-sdk/client-cloudfront");
 const {
-  ELBv2Client,
+  ElasticLoadBalancingV2Client,
   DescribeLoadBalancersCommand,
   DescribeTargetGroupsCommand,
   DescribeListenersCommand,
@@ -147,7 +147,7 @@ const {
 } = require("@aws-sdk/client-neptune");
 const ec2Client = new EC2Client({});
 const cloudFrontClient = new CloudFrontClient({});
-const elbv2Client = new ELBv2Client({});
+const elbv2Client = new ElasticLoadBalancingV2Client({});
 const route53ResolverClient = new Route53ResolverClient({});
 const cloudWatchClient = new CloudWatchClient({});
 const cloudWatchLogsClient = new CloudWatchLogsClient({});
