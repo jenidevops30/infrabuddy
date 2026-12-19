@@ -90,6 +90,8 @@ def get_ebs_metric(
     clients: AWSClients, volume_id: str, metric_name: str, minutes: int = 30
 ):
     end_time = datetime.now(timezone.utc)
+    # EBS byte counters are additive over the period; queue length is a gauge.
+    statistic = "Sum" if metric_name in {"VolumeReadBytes", "VolumeWriteBytes"} else "Average"
     response = clients.cloudwatch.get_metric_statistics(
         Namespace="AWS/EBS",
         MetricName=metric_name,
@@ -97,9 +99,9 @@ def get_ebs_metric(
         StartTime=end_time - timedelta(minutes=minutes),
         EndTime=end_time,
         Period=300,
-        Statistics=["Average"],
+        Statistics=[statistic],
     )
-    return _metric_datapoints(response, "Average")
+    return _metric_datapoints(response, statistic)
 
 
 def bytes_to_gb(value: float) -> float:
