@@ -301,12 +301,6 @@ server.setRequestHandler(ListResourcesRequest, async () => {
         description: "List of S3 buckets",
         mimeType: "application/json",
       },
-      {
-        uri: "aws://s3/objects",
-        name: "S3 Objects",
-        description: "List of objects in S3 buckets",
-        mimeType: "application/json",
-      },
       // IAM Resources
       {
         uri: "aws://iam/users",
@@ -331,12 +325,6 @@ server.setRequestHandler(ListResourcesRequest, async () => {
         uri: "aws://organizations/accounts",
         name: "Organization Accounts",
         description: "List of accounts in the organization",
-        mimeType: "application/json",
-      },
-      {
-        uri: "aws://organizations/organizational-units",
-        name: "Organizational Units",
-        description: "List of organizational units",
         mimeType: "application/json",
       },
       // STS Resources
@@ -451,61 +439,13 @@ server.setRequestHandler(ListResourcesRequest, async () => {
         mimeType: "application/json",
       },
       // Textract Resources
-      {
-        uri: "aws://textract",
-        name: "Textract",
-        description: "Textract service",
-        mimeType: "application/json",
-      },
       // Rekognition Resources
-      {
-        uri: "aws://rekognition",
-        name: "Rekognition",
-        description: "Rekognition service",
-        mimeType: "application/json",
-      },
       // Translate Resources
-      {
-        uri: "aws://translate",
-        name: "Translate",
-        description: "Translate service",
-        mimeType: "application/json",
-      },
       // Polly Resources
-      {
-        uri: "aws://polly",
-        name: "Polly",
-        description: "Polly service",
-        mimeType: "application/json",
-      },
       // ElastiCache Resources
-      {
-        uri: "aws://elasticache/clusters",
-        name: "ElastiCache Clusters",
-        description: "List of ElastiCache clusters",
-        mimeType: "application/json",
-      },
       // DAX Resources
-      {
-        uri: "aws://dax",
-        name: "DAX",
-        description: "DAX service",
-        mimeType: "application/json",
-      },
       // MemoryDB Resources
-      {
-        uri: "aws://memorydb",
-        name: "MemoryDB",
-        description: "MemoryDB service",
-        mimeType: "application/json",
-      },
       // Neptune Resources
-      {
-        uri: "aws://neptune",
-        name: "Neptune",
-        description: "Neptune service",
-        mimeType: "application/json",
-      },
     ].filter((resource) => isResourceAllowed(resource.uri, allowedResourceUris)),
   };
 });
