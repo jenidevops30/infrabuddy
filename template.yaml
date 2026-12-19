@@ -13,8 +13,8 @@ Parameters:
   ApiKey:
     Type: String
     NoEcho: true
-    Default: ""
-    Description: Bearer token for protected application API routes; configure a strong value for production.
+    MinLength: 32
+    Description: Required bearer token for protected application API routes (minimum 32 characters).
   SlackBotToken:
     Type: String
     NoEcho: true
