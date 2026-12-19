@@ -54,3 +54,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Lambda container image
         run: docker build -t infrabuddy:ci .
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive terraform
+      - name: Initialize Terraform (no backend)
+        run: terraform -chdir=terraform init -backend=false
+      - name: Validate Terraform configuration
+        run: terraform -chdir=terraform validate
