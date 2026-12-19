@@ -58,7 +58,7 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def require_api_key(request: Request, call_next):
         path = request.url.path
-        if path == "/health" or path.startswith("/slack/") or path.startswith("/teams/"):
+        if request.method == "OPTIONS" or path == "/health" or path.startswith("/slack/") or path.startswith("/teams/"):
             return await call_next(request)
 
         configured_key = get_settings().api_key
