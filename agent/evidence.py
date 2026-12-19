@@ -6,6 +6,10 @@ from aws.metrics import get_alb_evidence, get_ec2_evidence, get_ebs_evidence, ge
 
 def build_evidence(clients):
     infrastructure = get_health_snapshot(clients)
+    try:
+        account_id = clients.session.client("sts", region_name=clients.region).get_caller_identity().get("Account")
+    except Exception:
+        account_id = None
     metrics = {}
     collection = {"inventory": infrastructure.get("collection", {}), "metrics": {}}
     collectors = {
@@ -40,6 +44,8 @@ def build_evidence(clients):
         "provenance": {
             "collector": "infrabuddy.aws",
             "region": infrastructure["region"],
+            "account_id": account_id,
+            "metric_period_seconds": 300,
             "sources": {
                 "inventory": {
                     "ec2": "ec2:DescribeInstances",
