@@ -52,17 +52,21 @@ resource "aws_lambda_function" "infrabuddy" {
   handler       = "server.handler"
   runtime       = "python3.12"
   timeout       = 60
-  memory_size   = 512
+  memory_size   = 1024
 
   filename         = "${path.module}/../infrabuddy_lambda.zip"
-  source_code_hash = fileexists("${path.module}/../infrabuddy_lambda.zip") ? filebase64sha256("${path.module}/../infrabuddy_lambda.zip") : null
+  source_code_hash = filebase64sha256("${path.module}/../infrabuddy_lambda.zip")
 
   environment {
     variables = {
-      MODEL_PROVIDER       = var.model_provider
-      MODEL_NAME           = var.model_name
-      SLACK_BOT_TOKEN      = var.slack_bot_token
-      SLACK_SIGNING_SECRET = var.slack_signing_secret
+      MODEL_PROVIDER         = var.model_provider
+      MODEL_NAME             = var.model_name
+      API_KEY                = var.api_key
+      ENABLE_SAMPLE_MODE     = "false"
+      MICROSOFT_APP_ID       = var.microsoft_app_id
+      MICROSOFT_APP_PASSWORD = var.microsoft_app_password
+      SLACK_BOT_TOKEN        = var.slack_bot_token
+      SLACK_SIGNING_SECRET   = var.slack_signing_secret
     }
   }
 }
@@ -71,7 +75,30 @@ resource "aws_lambda_function" "infrabuddy" {
 resource "aws_apigatewayv2_api" "http_api" {
   name          = "${var.app_name}-http-api"
   protocol_type = "HTTP"
-  target        = aws_lambda_function.infrabuddy.arn
+}
+
+resource "aws_apigatewayv2_integration" "lambda" {
+  api_id                 = aws_apigatewayv2_api.http_api.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = aws_lambda_function.infrabuddy.invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "default" {
+  api_id    = aws_apigatewayv2_api.http_api.id
+  route_key = "$default"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+}
+
+resource "aws_apigatewayv2_stage" "default" {
+  api_id      = aws_apigatewayv2_api.http_api.id
+  name        = "$default"
+  auto_deploy = true
+
+  default_route_settings {
+    throttling_burst_limit = 50
+    throttling_rate_limit  = 25
+  }
 }
 
 # Permission for API Gateway to invoke Lambda
@@ -80,5 +107,5 @@ resource "aws_lambda_permission" "api_gw_permission" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.infrabuddy.function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.http_api.execution_arn}/*"
+  source_arn    = "${aws_apigatewayv2_api.http_api.execution_arn}/*/*"
 }
