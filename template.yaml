@@ -32,6 +32,14 @@ Parameters:
     Default: ""
 
 Resources:
+  InfraBuddyHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: "$default"
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+
   InfraBuddyFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -69,16 +77,17 @@ Resources:
         RootApi:
           Type: HttpApi
           Properties:
+            ApiId: !Ref InfraBuddyHttpApi
             Path: /{proxy+}
             Method: ANY
 
 Outputs:
   ApiUrl:
     Description: "InfraBuddy API Gateway Webhook URL"
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+    Value: !Sub "https://${InfraBuddyHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   SlackEventsUrl:
     Description: "Slack Request URL"
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/slack/events"
+    Value: !Sub "https://${InfraBuddyHttpApi}.execute-api.${AWS::Region}.amazonaws.com/slack/events"
   TeamsMessagesUrl:
     Description: "Teams Messaging Endpoint"
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com/teams/messages"
+    Value: !Sub "https://${InfraBuddyHttpApi}.execute-api.${AWS::Region}.amazonaws.com/teams/messages"
