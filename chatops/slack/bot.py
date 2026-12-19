@@ -31,8 +31,8 @@ def create_slack_app() -> Optional[AsyncApp]:
         return None
 
     settings = get_settings()
-    if not settings.slack_bot_token:
-        logger.warning("SLACK_BOT_TOKEN is not configured.")
+    if not settings.slack_bot_token or not settings.slack_signing_secret:
+        logger.warning("Slack router disabled: bot token and signing secret are both required.")
         return None
 
     app = AsyncApp(
@@ -40,10 +40,8 @@ def create_slack_app() -> Optional[AsyncApp]:
         signing_secret=settings.slack_signing_secret,
     )
 
-    # Register Slash Command /infrabuddy
     @app.command("/infrabuddy")
     async def handle_slash_command(ack, respond, command):
-        """Handle slash command /infrabuddy [command] [args]."""
         await ack()
         text = (command.get("text") or "").strip()
         parts = text.split()
@@ -54,9 +52,7 @@ def create_slack_app() -> Optional[AsyncApp]:
             await respond(
                 text=f":mag: InfraBuddy is analyzing AWS infrastructure (target: `{arg}`). Please hold on..."
             )
-            # Run analysis asynchronously
             asyncio.create_task(_async_analyze_and_respond(respond, arg))
-
         elif subcmd == "status":
             await respond(text=":hourglass_flowing_sand: Fetching AWS status snapshot...")
             status = await run_status()
@@ -64,9 +60,7 @@ def create_slack_app() -> Optional[AsyncApp]:
                 region = status.get("region", "unknown")
                 await respond(text=f":white_check_mark: InfraBuddy connected to AWS region `{region}` successfully.")
             else:
-                err = status.get("error", "Unknown error")
-                await respond(text=f":warning: AWS connection error: `{err}`")
-
+                await respond(text=":warning: AWS status collection failed. Check server logs for details.")
         else:
             help_text = (
                 "*InfraBuddy Slack Commands:*\n"
@@ -76,10 +70,8 @@ def create_slack_app() -> Optional[AsyncApp]:
             )
             await respond(text=help_text)
 
-    # Register App Mention
     @app.event("app_mention")
     async def handle_app_mention(event, say):
-        """Handle @InfraBuddy mentions in channels."""
         text = event.get("text", "").lower()
         channel = event.get("channel")
         thread_ts = event.get("thread_ts") or event.get("ts")
@@ -90,13 +82,11 @@ def create_slack_app() -> Optional[AsyncApp]:
                 channel=channel,
                 thread_ts=thread_ts,
             )
-            # Find requested service filter
             target = "all"
-            for s in ["ec2", "alb", "asg", "rds", "cloudwatch"]:
-                if s in text:
-                    target = s
+            for service in ["ec2", "alb", "asg", "rds", "cloudwatch"]:
+                if service in text:
+                    target = service
                     break
-
             result = await run_analysis(target)
             blocks = to_slack_blocks(result)
             await say(blocks=blocks, text="Analysis Complete", channel=channel, thread_ts=thread_ts)
@@ -116,9 +106,9 @@ async def _async_analyze_and_respond(respond, service: str):
         result = await run_analysis(service)
         blocks = to_slack_blocks(result)
         await respond(blocks=blocks, text="InfraBuddy Analysis Results", replace_original=False)
-    except Exception as e:
+    except Exception:
         logger.exception("Failed to run analysis for Slack")
-        error_blocks = to_slack_error_blocks(f"Analysis failed unexpectedly: {e}")
+        error_blocks = to_slack_error_blocks("Analysis failed. Check server logs for details.")
         await respond(blocks=error_blocks, text="InfraBuddy Error", replace_original=False)
 
 

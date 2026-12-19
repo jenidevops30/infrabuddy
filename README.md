@@ -63,7 +63,7 @@ infrabuddy/
 
 ## Tech Stack
 
-- Python 3.14+ agent runtime
+- Python 3.12+ agent runtime
 - AWS SDK / Boto3 / AWS services integration
 - LLM orchestration via OpenAI-compatible API (NVIDIA NIM)
 - CI/CD-friendly project layout
@@ -97,7 +97,31 @@ export AWS_PROFILE=default  # or set AWS_ACCESS_KEY_ID & AWS_SECRET_ACCESS_KEY
 export MODEL_PROVIDER=bedrock
 export MODEL_NAME=amazon.nova-pro-v1:0
 # export MODEL_NAME=amazon.nova-lite-v1:0  # lighter alternative
+
+# API security: protected application routes require a strong bearer token.
+# Generate one with: openssl rand -hex 32
+export API_KEY="<at-least-32-character-secret>"
+export ENABLE_SAMPLE_MODE=false
+
+# MCP resource access is deny-by-default; allow only exact resource URIs required.
+export MCP_ALLOWED_RESOURCES="aws://ec2/vpcs,aws://ec2/subnets"
+# Optional: fail startup if credentials resolve to a different AWS account.
+export MCP_EXPECTED_ACCOUNT_ID="<12-digit-account-id>"
 ```
+
+## Security and API limits
+
+- `GET /health` is public; other application API routes require
+  `Authorization: Bearer <API_KEY>`.
+- Configure an API key of at least 32 characters. The SAM template requires this
+  parameter and applies API Gateway throttling at 25 requests/second with a burst
+  limit of 50 requests.
+- Slack webhooks use Slack signing-secret verification; Teams uses Bot Framework
+  credentials. These provider endpoints do not use the shared API bearer key.
+- Sample-model fallback is disabled unless `ENABLE_SAMPLE_MODE=true` is set.
+- MCP resource reads are denied unless their exact URI appears in
+  `MCP_ALLOWED_RESOURCES`; IAM permissions must independently enforce least privilege.
+  See `mcp-server/SECURITY.md` for the MCP security model and limitations.
 
 ## Usage
 

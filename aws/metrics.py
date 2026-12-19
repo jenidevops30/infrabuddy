@@ -1,124 +1,67 @@
+"""CloudWatch evidence aggregation for supported AWS resource types."""
 from statistics import mean
-from aws.ec2 import list_instances
-from aws.alb import (
-    list_load_balancers,
-    get_target_groups,
-    get_target_health,
-)
-from aws.asg import list_auto_scaling_groups
-from aws.ebs import list_volumes
-from aws.rds import list_db_instances
-from aws.cloudwatch import get_ec2_cpu
-from aws.cloudwatch import get_alb_metric
-from aws.cloudwatch import get_target_group_metric
-from aws.cloudwatch import get_rds_metric
-
+from aws.cloudwatch import get_alb_metric, get_ec2_cpu, get_ebs_metric, get_rds_metric, get_target_group_metric
 
 
 def summarize_metric(datapoints: list[dict]) -> dict:
-
     if not datapoints:
-        return {
-            "count": 0,
-            "average": None,
-            "minimum": None,
-            "maximum": None,
-            "latest": None,
-        }
+        return {"count": 0, "average": None, "minimum": None, "maximum": None, "latest": None}
+    values = [float(point["value"]) for point in datapoints]
+    return {"count": len(values), "average": round(mean(values), 2), "minimum": round(min(values), 2), "maximum": round(max(values), 2), "latest": values[-1]}
 
-    values = [point["value"] for point in datapoints]
-
-    return {
-        "count": len(values),
-        "average": round(mean(values), 2),
-        "minimum": round(min(values), 2),
-        "maximum": round(max(values), 2),
-        "latest": values[-1],
-    }
-def get_ec2_evidence(clients, instances):
-    evidence = []
-
-    for instance in instances:
-        item = {
-            "instance_id": instance["id"],
-            "state": instance["state"],
-            "instance_type": instance["type"],
-        }
-
-        if instance["state"] == "running":
-            cpu = get_ec2_cpu(
-                clients,
-                instance["id"],
-                minutes=30,
-            )
-
-            item["cpu_30m"] = summarize_metric(cpu)
-
-        evidence.append(item)
-
-    return evidence
 
 def get_ec2_evidence(clients, instances):
     evidence = []
-
     for instance in instances:
-        item = {
-            "instance_id": instance["id"],
-            "state": instance["state"],
-            "instance_type": instance["type"],
-        }
-
+        item = {"instance_id": instance["id"], "state": instance["state"], "instance_type": instance["type"]}
         if instance["state"] == "running":
-            cpu = get_ec2_cpu(
-                clients,
-                instance["id"],
-                minutes=30,
-            )
-
-            item["cpu_30m"] = summarize_metric(cpu)
-
+            item["cpu_30m"] = summarize_metric(get_ec2_cpu(clients, instance["id"], minutes=30))
         evidence.append(item)
-
     return evidence
 
 
 def get_rds_evidence(clients, databases):
     evidence = []
-
     for db in databases:
         identifier = db["identifier"]
+        evidence.append({
+            "identifier": identifier, "status": db["status"], "engine": db["engine"],
+            "instance_class": db["instance_class"], "multi_az": db["multi_az"],
+            "cpu_30m": summarize_metric(get_rds_metric(clients, identifier, "CPUUtilization")),
+            "connections_30m": summarize_metric(get_rds_metric(clients, identifier, "DatabaseConnections")),
+            "free_storage_bytes_30m": summarize_metric(get_rds_metric(clients, identifier, "FreeStorageSpace")),
+        })
+    return evidence
 
-        cpu = get_rds_metric(
-            clients,
-            identifier,
-            "CPUUtilization",
-        )
 
-        connections = get_rds_metric(
-            clients,
-            identifier,
-            "DatabaseConnections",
-        )
+def get_alb_evidence(clients, load_balancers):
+    evidence = []
+    for lb in load_balancers:
+        suffix = lb.get("arn_suffix")
+        if not suffix:
+            continue
+        item = {
+            "name": lb["name"], "state": lb["state"], "type": lb["type"],
+            "request_count_30m": summarize_metric(get_alb_metric(clients, suffix, "RequestCount")),
+            "elb_5xx_30m": summarize_metric(get_alb_metric(clients, suffix, "HTTPCode_ELB_5XX_Count")),
+            "target_groups": [],
+        }
+        for group in lb.get("target_groups", []):
+            target = {"name": group["name"]}
+            arn = group.get("arn")
+            if arn:
+                for metric in ("TargetResponseTime", "HealthyHostCount", "HTTPCode_Target_5XX_Count"):
+                    target[f"{metric}_30m"] = summarize_metric(get_target_group_metric(clients, suffix, arn, metric))
+            item["target_groups"].append(target)
+        evidence.append(item)
+    return evidence
 
-        storage = get_rds_metric(
-            clients,
-            identifier,
-            "FreeStorageSpace",
-        )
 
-        evidence.append(
-            {
-                "identifier": identifier,
-                "status": db["status"],
-                "engine": db["engine"],
-                "instance_class": db["instance_class"],
-                "multi_az": db["multi_az"],
-                "cpu_30m": summarize_metric(cpu),
-                "connections_30m": summarize_metric(connections),
-                "free_storage_bytes_30m": summarize_metric(
-                    storage
-                ),
-            }
-        )
-
+def get_ebs_evidence(clients, volumes):
+    evidence = []
+    for volume in volumes:
+        item = {"volume_id": volume["id"], "size_gb": volume["size_gb"], "volume_type": volume["volume_type"], "state": volume["state"], "metrics_30m": {}}
+        for metric in ("VolumeReadBytes", "VolumeWriteBytes", "VolumeQueueLength"):
+            item["metrics_30m"][metric] = summarize_metric(get_ebs_metric(clients, volume["id"], metric))
+        evidence.append(item)
     return evidence

@@ -1,5 +1,6 @@
 const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
+const { parseAllowedResources, isResourceAllowed } = require("./access-policy");
 const {
   ListResourcesRequest,
   ReadResourceRequest,
@@ -144,7 +145,6 @@ const {
 const {
   NeptuneClient,
 } = require("@aws-sdk/client-neptune");
-const {
 const ec2Client = new EC2Client({});
 const cloudFrontClient = new CloudFrontClient({});
 const elbv2Client = new ELBv2Client({});
@@ -177,6 +177,10 @@ const elasticacheClient = new ElasticacheClient({});
 const daxClient = new DAXClient({});
 const memoryDBClient = new MemoryDBClient({});
 const neptuneClient = new NeptuneClient({});
+
+// MCP is fail-closed: operators must explicitly allow each resource URI.
+const allowedResourceUris = parseAllowedResources(process.env.MCP_ALLOWED_RESOURCES);
+const expectedAccountId = process.env.MCP_EXPECTED_ACCOUNT_ID;
 
 // Create MCP server
 const server = new Server(
@@ -297,12 +301,6 @@ server.setRequestHandler(ListResourcesRequest, async () => {
         description: "List of S3 buckets",
         mimeType: "application/json",
       },
-      {
-        uri: "aws://s3/objects",
-        name: "S3 Objects",
-        description: "List of objects in S3 buckets",
-        mimeType: "application/json",
-      },
       // IAM Resources
       {
         uri: "aws://iam/users",
@@ -327,12 +325,6 @@ server.setRequestHandler(ListResourcesRequest, async () => {
         uri: "aws://organizations/accounts",
         name: "Organization Accounts",
         description: "List of accounts in the organization",
-        mimeType: "application/json",
-      },
-      {
-        uri: "aws://organizations/organizational-units",
-        name: "Organizational Units",
-        description: "List of organizational units",
         mimeType: "application/json",
       },
       // STS Resources
@@ -447,69 +439,26 @@ server.setRequestHandler(ListResourcesRequest, async () => {
         mimeType: "application/json",
       },
       // Textract Resources
-      {
-        uri: "aws://textract",
-        name: "Textract",
-        description: "Textract service",
-        mimeType: "application/json",
-      },
       // Rekognition Resources
-      {
-        uri: "aws://rekognition",
-        name: "Rekognition",
-        description: "Rekognition service",
-        mimeType: "application/json",
-      },
       // Translate Resources
-      {
-        uri: "aws://translate",
-        name: "Translate",
-        description: "Translate service",
-        mimeType: "application/json",
-      },
       // Polly Resources
-      {
-        uri: "aws://polly",
-        name: "Polly",
-        description: "Polly service",
-        mimeType: "application/json",
-      },
       // ElastiCache Resources
-      {
-        uri: "aws://elasticache/clusters",
-        name: "ElastiCache Clusters",
-        description: "List of ElastiCache clusters",
-        mimeType: "application/json",
-      },
       // DAX Resources
-      {
-        uri: "aws://dax",
-        name: "DAX",
-        description: "DAX service",
-        mimeType: "application/json",
-      },
       // MemoryDB Resources
-      {
-        uri: "aws://memorydb",
-        name: "MemoryDB",
-        description: "MemoryDB service",
-        mimeType: "application/json",
-      },
       // Neptune Resources
-      {
-        uri: "aws://neptune",
-        name: "Neptune",
-        description: "Neptune service",
-        mimeType: "application/json",
-      },
-    ],
+    ].filter((resource) => isResourceAllowed(resource.uri, allowedResourceUris)),
   };
 });
 
 // Set up resource reading handler
 server.setRequestHandler(ReadResourceRequest, async (request) => {
   const uri = request.params.uri;
-  
+  if (!isResourceAllowed(uri, allowedResourceUris)) {
+    console.error(JSON.stringify({ event: "mcp_resource_denied", uri, timestamp: new Date().toISOString() }));
+    return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify({ error: "Resource access is not allowed by MCP_ALLOWED_RESOURCES." }) }] };
+  }
+  console.error(JSON.stringify({ event: "mcp_resource_read", uri, timestamp: new Date().toISOString() }));
+
   try {
     // EC2 Resources
     if (uri === "aws://ec2/vpcs") {
@@ -1062,12 +1011,18 @@ server.setRequestHandler(ReadResourceRequest, async (request) => {
       ],
     };
   } catch (error) {
+    console.error(JSON.stringify({
+      event: "mcp_resource_error",
+      uri,
+      error_type: error && error.name ? error.name : "Error",
+      timestamp: new Date().toISOString(),
+    }));
     return {
       contents: [
         {
           uri,
           mimeType: "application/json",
-          text: JSON.stringify({ error: error.message }, null, 2),
+          text: JSON.stringify({ error: "AWS resource read failed. Check server logs for the correlation event." }),
         },
       ],
     };
@@ -1083,6 +1038,15 @@ server.setRequestHandler(ListResourceTemplatesRequest, async () => {
 
 // Start the server
 async function startServer() {
+  if (!allowedResourceUris.size) {
+    console.error("MCP is locked down: set MCP_ALLOWED_RESOURCES to a comma-separated allowlist of exact resource URIs.");
+  }
+  if (expectedAccountId) {
+    const identity = await stsClient.send(new GetCallerIdentityCommand({}));
+    if (identity.Account !== expectedAccountId) {
+      throw new Error("AWS caller account does not match MCP_EXPECTED_ACCOUNT_ID.");
+    }
+  }
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error("AWS Networking MCP Server running on stdio");
