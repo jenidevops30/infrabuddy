@@ -98,7 +98,7 @@ class Settings(BaseSettings):
     
     # Feature Flags
     enable_sample_mode: bool = Field(
-        default=True,
+        default=False,
         description="Enable sample mode fallback",
     )
     enable_metrics: bool = Field(
