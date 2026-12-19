@@ -39,9 +39,13 @@ def test_evidence_includes_collection_time_and_source_provenance(monkeypatch):
     monkeypatch.setattr(evidence_module, "get_ebs_evidence", lambda *args: [])
     monkeypatch.setattr(evidence_module, "get_rds_evidence", lambda *args: [])
 
-    result = evidence_module.build_evidence(Mock())
+    clients = Mock()
+    clients.session.client.return_value.get_caller_identity.return_value = {"Account": "123456789012"}
+    result = evidence_module.build_evidence(clients)
 
     assert result["collected_at"]
+    assert result["provenance"]["account_id"] == "123456789012"
+    assert result["provenance"]["metric_period_seconds"] == 300
     assert result["provenance"]["sources"]["inventory"]["ec2"] == "ec2:DescribeInstances"
     assert result["collection"]["overall"] == "SUCCESS"
 
