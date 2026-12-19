@@ -37,7 +37,7 @@ While the EKS troubleshooting agent focuses specifically on Kubernetes cluster i
 ```
 infrabuddy/
 ├── agent/            # Evidence processing, prompts, LLM providers (NVIDIA NIM / Sample)
-├── aws/              # AWS clients and collectors (EC2, ALB, ASG, RDS, CloudWatch, EBS)
+├── aws/              # AWS clients and collectors (EC2, ALB, ASG, CloudWatch, EBS)
 ├── chatops/          # Slack Bolt & Microsoft Teams Bot Framework integration
 │   ├── slack/        # Slack app handlers and /slack router
 │   └── teams/        # Teams bot handler and /teams router
@@ -113,9 +113,8 @@ export MCP_EXPECTED_ACCOUNT_ID="<12-digit-account-id>"
 
 - `GET /health` is public; other application API routes require
   `Authorization: Bearer <API_KEY>`.
-- Configure an API key of at least 32 characters. The SAM template requires this
-  parameter and applies API Gateway throttling at 25 requests/second with a burst
-  limit of 50 requests.
+- Configure an API key of at least 32 characters. Both AWS SAM and Terraform
+  configure API Gateway throttling at 25 requests/second with a burst limit of 50.
 - Slack webhooks use Slack signing-secret verification; Teams uses Bot Framework
   credentials. These provider endpoints do not use the shared API bearer key.
 - Sample-model fallback is disabled unless `ENABLE_SAMPLE_MODE=true` is set.
@@ -150,17 +149,21 @@ This project is designed to be deployed in AWS environments with infrastructure 
 InfraBuddy includes a built-in ChatOps interface supporting both Slack and Microsoft Teams via FastAPI and Bot Framework / Bolt.
 
 ### 1. Installation
+
 Install with ChatOps optional dependencies:
+
 ```bash
 uv sync --extra chatops
 ```
 
 ### 2. Configure ChatOps Variables
+
 Copy `.env.example` to `.env` and set:
 - **Slack**: `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` (and `SLACK_APP_TOKEN` for Socket Mode)
 - **Teams**: `MICROSOFT_APP_ID`, `MICROSOFT_APP_PASSWORD`
 
 ### 3. Start the ChatOps Server
+
 ```bash
 uv run uvicorn server:app --host 0.0.0.0 --port 8000 --reload
 # or using console script
@@ -173,6 +176,7 @@ Endpoints available:
 - `POST /teams/messages` — Microsoft Teams Messaging endpoint
 
 ### 4. Bot Commands
+
 - `/infrabuddy analyze [service]` (Slack) or `@InfraBuddy analyze [service]` (Teams)
 - `/infrabuddy status` or `@InfraBuddy status`
 - `/infrabuddy help` or `@InfraBuddy help`
@@ -195,4 +199,4 @@ This project is provided as-is for development and experimentation. Add your pre
 
 ## Contributing
 
-Contributions are welcome. Please keep changes focused, add tests where appropriate, and document any new configuration or operational requirements.
+Contributions are welcome. Please keep changes focused, add tests where appropriate, and document any new configuration or requirements.
