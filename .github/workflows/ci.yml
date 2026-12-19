@@ -41,6 +41,8 @@ jobs:
         run: npm install --prefix mcp-server
       - name: Check MCP JavaScript syntax
         run: npm run check --prefix mcp-server
+      - name: Test MCP access policy
+        run: npm test --prefix mcp-server
       - name: Audit MCP dependencies
         run: npm audit --prefix mcp-server --audit-level=high
 
