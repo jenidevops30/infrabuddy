@@ -6,30 +6,30 @@ Parameters:
   ModelProvider:
     Type: String
     Default: bedrock
-    Description: Model provider (bedrock, sample)
+    AllowedValues: [bedrock, nvidia, sample]
   ModelName:
     Type: String
     Default: amazon.nova-pro-v1:0
-    Description: Bedrock Model ID
+  ApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Bearer token for protected application API routes; configure a strong value for production.
   SlackBotToken:
     Type: String
     NoEcho: true
     Default: ""
-    Description: Slack Bot OAuth Token (xoxb-...)
   SlackSigningSecret:
     Type: String
     NoEcho: true
     Default: ""
-    Description: Slack Signing Secret
   MicrosoftAppId:
     Type: String
     Default: ""
-    Description: Microsoft Teams App ID
   MicrosoftAppPassword:
     Type: String
     NoEcho: true
     Default: ""
-    Description: Microsoft Teams App Secret
 
 Resources:
   InfraBuddyFunction:
@@ -42,13 +42,14 @@ Resources:
         Variables:
           MODEL_PROVIDER: !Ref ModelProvider
           MODEL_NAME: !Ref ModelName
+          API_KEY: !Ref ApiKey
+          ENABLE_SAMPLE_MODE: "false"
           AWS_REGION: !Ref 'AWS::Region'
           SLACK_BOT_TOKEN: !Ref SlackBotToken
           SLACK_SIGNING_SECRET: !Ref SlackSigningSecret
           MICROSOFT_APP_ID: !Ref MicrosoftAppId
           MICROSOFT_APP_PASSWORD: !Ref MicrosoftAppPassword
       Policies:
-        # Read-Only Telemetry Policies
         - Version: '2012-10-17'
           Statement:
             - Effect: Allow
