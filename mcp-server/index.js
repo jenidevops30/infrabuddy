@@ -2,9 +2,8 @@ const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { parseAllowedResources, isResourceAllowed } = require("./access-policy");
 const {
-  ListResourcesRequest,
-  ReadResourceRequest,
-  ListResourceTemplatesRequest,
+  ListResourcesRequestSchema,
+  ReadResourceRequestSchema,
 } = require("@modelcontextprotocol/sdk/types.js");
 
 // AWS SDK clients
@@ -196,7 +195,7 @@ const server = new Server(
 );
 
 // Set up resource listing handler
-server.setRequestHandler(ListResourcesRequest, async () => {
+server.setRequestHandler(ListResourcesRequestSchema, async () => {
   return {
     resources: [
       // EC2 Resources
@@ -451,7 +450,7 @@ server.setRequestHandler(ListResourcesRequest, async () => {
 });
 
 // Set up resource reading handler
-server.setRequestHandler(ReadResourceRequest, async (request) => {
+server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
   const uri = request.params.uri;
   if (!isResourceAllowed(uri, allowedResourceUris)) {
     console.error(JSON.stringify({ event: "mcp_resource_denied", uri, timestamp: new Date().toISOString() }));
