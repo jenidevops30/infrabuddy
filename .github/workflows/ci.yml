@@ -43,3 +43,10 @@ jobs:
         run: npm run check --prefix mcp-server
       - name: Audit MCP dependencies
         run: npm audit --prefix mcp-server --audit-level=high
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Lambda container image
+        run: docker build -t infrabuddy:ci .
