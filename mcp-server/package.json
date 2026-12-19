@@ -1,0 +1,49 @@
+{
+  "name": "infrabuddy-aws-mcp-server",
+  "version": "0.2.0",
+  "private": true,
+  "description": "InfraBuddy AWS read-only MCP resource server",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "check": "node --check index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "@aws-sdk/client-ec2": "^3.800.0",
+    "@aws-sdk/client-cloudfront": "^3.800.0",
+    "@aws-sdk/client-elastic-load-balancing-v2": "^3.800.0",
+    "@aws-sdk/client-route53resolver": "^3.800.0",
+    "@aws-sdk/client-cloudwatch": "^3.800.0",
+    "@aws-sdk/client-cloudwatch-logs": "^3.800.0",
+    "@aws-sdk/client-s3": "^3.800.0",
+    "@aws-sdk/client-iam": "^3.800.0",
+    "@aws-sdk/client-organizations": "^3.800.0",
+    "@aws-sdk/client-sts": "^3.800.0",
+    "@aws-sdk/client-kms": "^3.800.0",
+    "@aws-sdk/client-secrets-manager": "^3.800.0",
+    "@aws-sdk/client-ssm": "^3.800.0",
+    "@aws-sdk/client-sqs": "^3.800.0",
+    "@aws-sdk/client-sns": "^3.800.0",
+    "@aws-sdk/client-lambda": "^3.800.0",
+    "@aws-sdk/client-sfn": "^3.800.0",
+    "@aws-sdk/client-eventbridge": "^3.800.0",
+    "@aws-sdk/client-dynamodb": "^3.800.0",
+    "@aws-sdk/client-rds": "^3.800.0",
+    "@aws-sdk/client-redshift": "^3.800.0",
+    "@aws-sdk/client-athena": "^3.800.0",
+    "@aws-sdk/client-glue": "^3.800.0",
+    "@aws-sdk/client-sagemaker": "^3.800.0",
+    "@aws-sdk/client-textract": "^3.800.0",
+    "@aws-sdk/client-rekognition": "^3.800.0",
+    "@aws-sdk/client-translate": "^3.800.0",
+    "@aws-sdk/client-polly": "^3.800.0",
+    "@aws-sdk/client-elasticache": "^3.800.0",
+    "@aws-sdk/client-dax": "^3.800.0",
+    "@aws-sdk/client-memorydb": "^3.800.0",
+    "@aws-sdk/client-neptune": "^3.800.0"
+  }
+}
