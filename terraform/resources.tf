@@ -59,14 +59,14 @@ resource "aws_lambda_function" "infrabuddy" {
 
   environment {
     variables = {
-      MODEL_PROVIDER       = var.model_provider
-      MODEL_NAME           = var.model_name
-      API_KEY              = var.api_key
-      ENABLE_SAMPLE_MODE   = "false"
-      MICROSOFT_APP_ID     = var.microsoft_app_id
+      MODEL_PROVIDER         = var.model_provider
+      MODEL_NAME             = var.model_name
+      API_KEY                = var.api_key
+      ENABLE_SAMPLE_MODE     = "false"
+      MICROSOFT_APP_ID       = var.microsoft_app_id
       MICROSOFT_APP_PASSWORD = var.microsoft_app_password
-      SLACK_BOT_TOKEN      = var.slack_bot_token
-      SLACK_SIGNING_SECRET = var.slack_signing_secret
+      SLACK_BOT_TOKEN        = var.slack_bot_token
+      SLACK_SIGNING_SECRET   = var.slack_signing_secret
     }
   }
 }
