@@ -49,8 +49,11 @@ def get_target_group_metric(
     target_group_arn: str,
     metric_name: str,
     minutes: int = 30,
+    statistic: str | None = None,
 ):
     end_time = datetime.now(timezone.utc)
+    if statistic is None:
+        statistic = "Sum" if metric_name.endswith("_Count") else "Average"
     target_group_suffix = target_group_arn.split("targetgroup/")[-1]
     response = clients.cloudwatch.get_metric_statistics(
         Namespace="AWS/ApplicationELB",
@@ -62,9 +65,9 @@ def get_target_group_metric(
         StartTime=end_time - timedelta(minutes=minutes),
         EndTime=end_time,
         Period=300,
-        Statistics=["Average"],
+        Statistics=[statistic],
     )
-    return _metric_datapoints(response, "Average")
+    return _metric_datapoints(response, statistic)
 
 
 def get_rds_metric(
