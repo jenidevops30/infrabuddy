@@ -31,8 +31,8 @@ def create_slack_app() -> Optional[AsyncApp]:
         return None
 
     settings = get_settings()
-    if not settings.slack_bot_token:
-        logger.warning("SLACK_BOT_TOKEN is not configured.")
+    if not settings.slack_bot_token or not settings.slack_signing_secret:
+        logger.warning("Slack router disabled: bot token and signing secret are both required.")
         return None
 
     app = AsyncApp(
