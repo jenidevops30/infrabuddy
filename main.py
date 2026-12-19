@@ -33,6 +33,10 @@ def main():
         print("\nAWS evidence collection failed. No diagnosis will be generated from synthetic data.")
         sys.exit(1)
 
+    collection_status = evidence.get("collection", {}).get("overall", "UNKNOWN")
+    if collection_status != "SUCCESS":
+        print(f"\nWARNING: AWS evidence collection status is {collection_status}; some findings may be incomplete.")
+
     prompt = build_health_prompt(evidence)
     llm = LLM()
     print("Analyzing infrastructure...")
