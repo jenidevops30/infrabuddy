@@ -59,6 +59,32 @@ This guide walks you through deploying **InfraBuddy** to **AWS Lambda** with **A
 
 ---
 
+## Method 3: Deploy with Terraform
+
+The Terraform configuration deploys a ZIP-based Python Lambda package. Build
+`infrabuddy_lambda.zip` at the repository root before applying the Terraform
+configuration. Supply the required API bearer token and optional ChatOps
+credentials as sensitive Terraform variables; do not commit them to
+`terraform.tfvars`.
+
+Example:
+
+```bash
+terraform -chdir=terraform init
+terraform -chdir=terraform plan \
+  -var="api_key=$API_KEY" \
+  -var="slack_bot_token=$SLACK_BOT_TOKEN" \
+  -var="slack_signing_secret=$SLACK_SIGNING_SECRET" \
+  -var="microsoft_app_id=$MICROSOFT_APP_ID" \
+  -var="microsoft_app_password=$MICROSOFT_APP_PASSWORD"
+terraform -chdir=terraform apply \
+  -var="api_key=$API_KEY" \
+  -var="slack_bot_token=$SLACK_BOT_TOKEN" \
+  -var="slack_signing_secret=$SLACK_SIGNING_SECRET" \
+  -var="microsoft_app_id=$MICROSOFT_APP_ID" \
+  -var="microsoft_app_password=$MICROSOFT_APP_PASSWORD"
+```
+
 ## Testing Your Live Deployment
 
 Verify liveness and Bedrock provider health:
